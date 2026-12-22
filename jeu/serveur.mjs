@@ -1,0 +1,10 @@
+// Petit serveur local (aucune installation). Ouvre le jeu sur http://localhost:8123
+import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join, normalize, dirname, sep } from 'node:path'; import { fileURLToPath } from 'node:url'; import { exec } from 'node:child_process';
+const R = dirname(fileURLToPath(import.meta.url)), PORT = +(process.env.PORT || 8123), T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.hdr': 'application/octet-stream' };
+const s = createServer(async (q, r) => { try { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') p = '/index.html'; const f = normalize(join(R, p)); if (!f.startsWith(R + sep)) throw 0; const d = await readFile(f); r.writeHead(200, { 'content-type': T[extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(d); } catch { r.writeHead(404); r.end('Introuvable'); } });
+// Si le port est pris : on rouvre le jeu s'il tourne deja, sinon on essaie le port suivant.
+let port = PORT; const ouvrir = () => { if (process.argv.includes('--ouvrir')) exec(`start "" http://localhost:${port}`); };
+const dejaNous = async () => { try { return (await (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(800) })).text()).includes('<title>BismilShot</title>'); } catch { return false; } };
+s.on('error', async e => { if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') throw e; if (await dejaNous()) { console.log(`Le jeu est deja lance : http://localhost:${port}`); ouvrir(); return; } if (++port > PORT + 20) { console.log('Aucun port libre.'); process.exit(1); } s.listen(port, '127.0.0.1'); });
+s.on('listening', () => { console.log(`BismilShot : http://localhost:${port}  (garde cette fenetre ouverte pendant que tu joues)`); ouvrir(); });
+s.listen(port, '127.0.0.1');

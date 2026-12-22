@@ -1,0 +1,8 @@
+# Seul le jeu est publié. Les fichiers de travail (Blender, rendus) restent en local.
+/*
+!/.gitignore
+!/.nojekyll
+!/README.md
+!/index.html
+!/jouer.bat
+!/jeu/

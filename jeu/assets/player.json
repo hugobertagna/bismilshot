@@ -1,0 +1,140 @@
+{
+  "nom": "Varko",
+  "modele": "varko.glb",
+  "hauteur_m": 1.86,
+  "avant": "+Z (glTF)",
+  "images_par_seconde": 30,
+  "arme_par_defaut": "../armes/nocturne/arme.json",
+  "attache_arme": {
+    "os": "WeaponSocket",
+    "position": [
+      0.0,
+      0.0,
+      -0.0
+    ],
+    "rotation_xyzw": [
+      0.70711,
+      -0.0,
+      0.0,
+      0.70711
+    ]
+  },
+  "camera_fps": {
+    "os": "CameraSocket",
+    "note": "position des yeux ; orientation donnee par la visee du joueur"
+  },
+  "animations": {
+    "Attente": {
+      "duree_s": 3.0,
+      "boucle": true,
+      "note": "debout, arme basse"
+    },
+    "Visee": {
+      "duree_s": 3.0,
+      "boucle": true,
+      "note": "visee debout"
+    },
+    "Tir_coup": {
+      "duree_s": 0.3,
+      "boucle": false,
+      "note": "un tir, depuis Visee",
+      "clip_arme": "Tir_coup"
+    },
+    "Tir_rafale": {
+      "duree_s": 0.1,
+      "boucle": true,
+      "note": "rafale 600 coups/min, depuis Visee",
+      "clip_arme": "Tir_rafale"
+    },
+    "Marche": {
+      "duree_s": 1.0,
+      "boucle": true,
+      "vitesse_m_s": 1.11,
+      "note": "avant, arme basse"
+    },
+    "Marche_arriere": {
+      "duree_s": 1.0,
+      "boucle": true,
+      "vitesse_m_s": 0.89,
+      "note": "arriere"
+    },
+    "Pas_gauche": {
+      "duree_s": 0.933,
+      "boucle": true,
+      "vitesse_m_s": 0.71,
+      "note": "deplacement lateral gauche"
+    },
+    "Pas_droite": {
+      "duree_s": 0.933,
+      "boucle": true,
+      "vitesse_m_s": 0.71,
+      "note": "deplacement lateral droit"
+    },
+    "Course": {
+      "duree_s": 0.7,
+      "boucle": true,
+      "vitesse_m_s": 2.97,
+      "note": "course, arme basse"
+    },
+    "Sprint": {
+      "duree_s": 0.6,
+      "boucle": true,
+      "vitesse_m_s": 5.23,
+      "note": "sprint, arme contre la poitrine"
+    },
+    "Visee_marche": {
+      "duree_s": 1.067,
+      "boucle": true,
+      "vitesse_m_s": 0.76,
+      "note": "avance en visant"
+    },
+    "Accroupi": {
+      "duree_s": 3.0,
+      "boucle": true,
+      "note": "accroupi, arme basse"
+    },
+    "Accroupi_marche": {
+      "duree_s": 1.133,
+      "boucle": true,
+      "vitesse_m_s": 0.76,
+      "note": "avance accroupi"
+    },
+    "Saut_debut": {
+      "duree_s": 0.3,
+      "boucle": false,
+      "note": "impulsion ; le jeu deplace le perso en hauteur"
+    },
+    "Saut_air": {
+      "duree_s": 0.667,
+      "boucle": true,
+      "note": "en l'air"
+    },
+    "Saut_reception": {
+      "duree_s": 0.467,
+      "boucle": false,
+      "note": "atterrissage"
+    },
+    "Recharge_complete": {
+      "duree_s": 3.467,
+      "boucle": false,
+      "note": "chargeur vide : change et rearme",
+      "clip_arme": "Recharge_complete"
+    },
+    "Recharge_rapide": {
+      "duree_s": 2.867,
+      "boucle": false,
+      "note": "chargeur entame : change seulement",
+      "clip_arme": "Recharge_rapide"
+    },
+    "Touche": {
+      "duree_s": 0.467,
+      "boucle": false,
+      "note": "impact recu"
+    },
+    "Mort": {
+      "duree_s": 1.6,
+      "boucle": false,
+      "note": "tombe en arriere et reste au sol"
+    }
+  }
+}

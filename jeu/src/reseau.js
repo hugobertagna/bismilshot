@@ -1,0 +1,57 @@
+// Jeu en ligne de pair à pair. Le PC qui crée la partie fait l'arbitre, les autres s'y connectent avec un code.
+// PeerJS sert seulement à mettre les joueurs en relation : le match passe ensuite directement d'un PC à l'autre.
+import { ARMES, PRINCIPALES, SECONDAIRES, ATOUTS, SKINS } from './armes.js';
+import { valider } from './accessoires.js';
+import { verifier, EMBLEMES, FORMES, FONDS } from './carte.js';
+import { CARTES } from './cartes.js';
+import { GM } from './modes.js';
+
+const VERSION = 1, LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIXE = 'bismilshot-v1-', SILENCE = 14000;
+const a = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), nb = (x, m = 1e4) => (Number.isFinite(x) ? Math.max(-m, Math.min(m, x)) : 0), texte = (x, n) => String(x ?? '').slice(0, n);
+export const NET = { role: null, code: '', id: 0, pairs: new Map(), max: 6, recevoir: () => {}, arrive: () => {}, parti: () => {}, tic: () => {} };
+let peer = null, hote = null, vuHote = 0;
+
+// ---------------------------------------------------------------- contrôle de tout ce qui arrive d'un autre PC
+export const propre = {
+  nb,
+  carte(c) { const o = {}; for (const k of ['pseudo', 'titre', 'a', 'b', 'c']) if (typeof c?.[k] === 'string') o[k] = c[k].slice(0, 26); if (a(EMBLEMES, c?.embleme)) o.embleme = c.embleme; if (a(FORMES, c?.forme)) o.forme = c.forme; if (a(FONDS, c?.fond)) o.fond = c.fond; return verifier(o); },
+  classe(k) { const p = PRINCIPALES.includes(k?.p) ? k.p : PRINCIPALES[0], s = SECONDAIRES.includes(k?.s) ? k.s : SECONDAIRES[0], sk = x => (a(SKINS, x) ? x : 'origine'); return { p, s, sp: sk(k?.sp), ss: sk(k?.ss), ap: valider(p, k?.ap), as: valider(s, k?.as), atouts: [0, 1, 2].map(r => k?.atouts?.[r]).filter((x, r) => a(ATOUTS, x) && ATOUTS[x].r === r) }; },
+  regles(r) { if (!a(GM, r?.mode) || !a(CARTES, r?.map)) return null; const e = (x, n, m) => Math.round(Math.max(n, Math.min(m, nb(x)))); return { mode: r.mode, map: r.map, moi: e(r.moi, 1, 5), eux: e(r.eux, 1, 9), hard: !!r.hard, cible: e(r.cible, 1, 999), duree: e(r.duree, 1, 60), niveau: ['facile', 'normal', 'difficile'].includes(r.niveau) ? r.niveau : 'normal', armes: ['toutes', 'poing', 'precision', 'pompe'].includes(r.armes) ? r.armes : 'toutes', retour: e(r.retour, 1, 15), camps: !!r.camps, tete: !!r.tete }; },
+  joueur(g, persos) { return { nom: texte(g?.nom, 16) || 'Joueur', cle: texte(g?.cle, 24), bot: !!g?.bot, eq: Math.round(Math.max(0, Math.min(9, nb(g?.eq)))), camp: g?.camp ? 1 : 0, carte: propre.carte(g?.carte), perso: a(persos, g?.perso) ? g.perso : 'varko', classe: propre.classe(g?.classe) }; },
+  salon(s, persos) {
+    const vue = (m, i) => (a(CARTES, m) && CARTES[m].vues.includes(i) ? i : a(CARTES, m) ? CARTES[m].vues[0] : ''), L = x => (Array.isArray(x) ? x.slice(0, 10) : []), r = s?.regles ? propre.regles(s.regles) : null;
+    return { type: 'net', phase: ['attente', 'vote', 'choisi'].includes(s?.phase) && (s.phase !== 'choisi' || r) ? s.phase : 'attente', n: Math.round(Math.max(2, Math.min(10, nb(s?.n)))), t: s?.t == null ? Infinity : nb(s.t, 600), style: s?.style === 'prive' ? 'prive' : 'vote', regles: r, img: r ? vue(r.map, s.img) : '', gens: L(s?.gens).map(g => propre.joueur(g, persos)), props: L(s?.props).filter(p => p?.hasard || (a(CARTES, p?.map) && a(GM, p?.mode))).map(p => ({ hasard: !!p.hasard, map: p.map, mode: p.mode, hard: !!p.hard, img: p.hasard ? '' : vue(p.map, p.img), voix: L(p.voix).map(x => texte(x, 24)) })), suite: [] };
+  },
+};
+// ---------------------------------------------------------------- connexion
+let charge; const lib = () => (charge ??= new Promise((ok, non) => { const s = document.createElement('script'); s.src = './lib/peerjs/peerjs.min.js'; s.onload = ok; s.onerror = () => { charge = null; non(new Error('Fichier du mode en ligne introuvable.')); }; document.head.append(s); }));
+const ERREURS = { 'peer-unavailable': 'Aucune partie avec ce code. Vérifie-le avec ton ami.', network: "Pas de connexion au service de mise en relation. Vérifie ta connexion internet.", 'server-error': 'Le service de mise en relation ne répond pas. Réessaie dans un instant.', 'socket-error': 'Le service de mise en relation ne répond pas. Réessaie dans un instant.', 'browser-incompatible': 'Ce navigateur ne permet pas le jeu en ligne. Essaie avec Chrome ou Edge.' };
+const dire = e => new Error(ERREURS[e?.type] || 'La connexion a échoué. Réessaie.');
+export const codePropre = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+function ouvrirPeer(id) { return new Promise((ok, non) => { const p = id ? new window.Peer(id, { debug: 0 }) : new window.Peer({ debug: 0 }), t = setTimeout(() => { p.destroy(); non(dire({ type: 'network' })); }, 15000); p.once('open', () => { clearTimeout(t); ok(p); }); p.once('error', e => { clearTimeout(t); p.destroy(); non(e); }); }); }
+export async function heberger() {
+  quitter(); await lib(); for (let i = 0; ; i++) { const n = crypto.getRandomValues(new Uint8Array(6)), code = [...n].map(x => LETTRES[x % LETTRES.length]).join(''); try { peer = await ouvrirPeer(PREFIXE + code); NET.code = code; break; } catch (e) { if (e.type !== 'unavailable-id' || i > 3) throw e.type ? dire(e) : e; } }
+  NET.role = 'hote'; NET.id = 0; let suivant = 1; const p = peer; p.on('error', () => {}); p.on('disconnected', () => { setTimeout(() => { if (peer === p && !p.destroyed) p.reconnect(); }, 2000); });
+  p.on('connection', c => {
+    let q = null; c.on('data', m => { if (!m || typeof m !== 'object' || peer !== p) return; if (!q) { if (m.k !== 'salut') return; const non = m.v !== VERSION ? "Vous n'avez pas la même version du jeu." : NET.pairs.size + 1 >= NET.max ? 'Le salon est complet.' : NET.refus?.(); if (non) { c.send({ k: 'refus', t: non }); setTimeout(() => c.close(), 800); return; } q = { id: suivant++, c, vu: performance.now() }; NET.pairs.set(q.id, q); c.send({ k: 'bienvenue', id: q.id }); NET.arrive(q.id, m); return; } q.vu = performance.now(); if (m.k !== 'ping' && NET.pairs.has(q.id)) NET.recevoir(m, q.id); });
+    const fin = () => { if (q) sortir(q.id); }; c.on('close', fin); c.on('error', fin); setTimeout(() => { if (!q) c.close(); }, 15000);
+  }); return NET.code;
+}
+function sortir(id) { const q = NET.pairs.get(id); if (!q) return; NET.pairs.delete(id); try { q.c.close(); } catch { /* déjà fermée */ } NET.parti(id); }
+export async function rejoindre(code, moi) {
+  quitter(); await lib(); code = codePropre(code); if (code.length !== 6) throw new Error('Le code fait 6 caractères.'); try { peer = await ouvrirPeer(); } catch (e) { throw dire(e); } const p = peer;
+  return new Promise((ok, non) => {
+    let recu = false; const rate = e => { if (recu) return; recu = true; clearTimeout(t); if (peer === p) quitter(); non(e); }, t = setTimeout(() => rate(new Error('Pas de réponse. Le réseau de ton ami ou le tien bloque peut-être la connexion directe.')), 20000), c = p.connect(PREFIXE + code, { reliable: true, serialization: 'json' });
+    p.on('error', e => rate(dire(e))); c.on('open', () => c.send({ k: 'salut', v: VERSION, ...moi })); c.on('error', () => rate(dire()));
+    c.on('data', m => { if (!m || typeof m !== 'object' || peer !== p) return; vuHote = performance.now(); if (recu) { if (NET.role === 'invite' && m.k !== 'ping') NET.recevoir(m, 0); return; } if (m.k === 'refus') rate(new Error(texte(m.t, 120))); else if (m.k === 'bienvenue') { recu = true; clearTimeout(t); hote = c; NET.role = 'invite'; NET.id = nb(m.id); NET.code = code; ok(); } });
+    c.on('close', () => { if (!recu) rate(dire()); else if (hote === c) { quitter(); NET.parti(0); } });
+  });
+}
+export function quitter() { const p = peer; peer = hote = null; NET.role = null; NET.code = ''; NET.id = 0; NET.pairs.clear(); if (p) setTimeout(() => p.destroy(), 60); }
+// à l'hôte pour un invité, à tout le monde pour l'hôte (sauf un joueur, si demandé)
+export function dis(m, sauf = -1) { if (NET.role === 'invite') { if (hote?.open) hote.send(m); } else if (NET.role === 'hote') for (const q of NET.pairs.values()) if (q.id !== sauf && q.c.open) q.c.send(m); }
+export function disA(id, m) { const q = NET.pairs.get(id); if (q?.c.open) q.c.send(m); }
+// Horloge à part : une page cachée ne dessine plus, mais le match des autres doit continuer.
+const h = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' }))); let tPing = 0;
+h.onmessage = () => { if (!NET.role) return; const t = performance.now(); if (t - tPing > 2000) { tPing = t; dis({ k: 'ping' }); if (NET.role === 'hote') { for (const q of [...NET.pairs.values()]) if (t - q.vu > SILENCE) sortir(q.id); } else if (t - vuHote > SILENCE) { quitter(); NET.parti(0); } } NET.tic(t); };
+addEventListener('pagehide', () => { NET.pairs.forEach(q => q.c.close()); hote?.close(); });
