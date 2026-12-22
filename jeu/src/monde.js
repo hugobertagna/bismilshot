@@ -58,7 +58,15 @@ export class Monde {
     for (const h of [MARCHE + .1, c.haut * .55, c.haut - .1]) if (this.rayon(ax, c.p.y + h, az, dx / d, 0, dz / d, d, false)) return true;
     return false;
   }
-  dedans(p) { const L = this.lim; return p.x > L[0] && p.x < L[1] && p.z > L[2] && p.z < L[3] && p.y > -.15 && p.y < 5.5; }
+  dedans(p) { const L = this.lim; return p.x > L[0] && p.x < L[1] && p.z > L[2] && p.z < L[3] && p.y > -.15 && p.y < (this.carte.plafond || 5.5); }
+  // muret, caisse ou fenêtre devant soi : renvoie le trajet pour monter dessus ou passer par-dessus, sinon null
+  grimpable(c, dx, dz) {
+    const p = c.p, y0 = p.y, max = y0 + (c.ausol ? 1.62 : 1.28); let h = -9;
+    for (const d of [RAYON + .08, RAYON + .28]) for (const b of this.proches(p.x + dx * d, p.z + dz * d)) if (b.haut > y0 + MARCHE && b.haut <= max && b.haut > h && b.bas < y0 + 1.3 && this.ecart(b, p.x + dx * d, p.z + dz * d) < .06) h = b.haut;
+    if (h < 0 && h < y0) return null; const libre = (x, z, y, H) => { for (const b of this.proches(x, z)) if (b.haut > y + .06 && b.bas < y + H && this.ecart(b, x, z) < RAYON * .9) return false; return true; };
+    // la place au-dessus de la tête, puis la place à l'arrivée (accroupi si besoin)
+    if (!libre(p.x, p.z, h - .02, 1.15)) return null; for (const d of [.62, .85, 1.1]) { const x = p.x + dx * d, z = p.z + dz * d; if (!this.dedans({ x, y: h + .02, z }) || !libre(x, z, h, ACCROUPI)) continue; if (this.rayon(p.x, h + .3, p.z, dx, 0, dz, d, false)) return null; return { x0: p.x, y0, z0: p.z, x, y: h + .02, z, t: 0, d: .24 + (h - y0) * .17, bas: !libre(x, z, h, DEBOUT) }; } return null;
+  }
   // corps : {p, v, ausol, haut}. Déplacement complet avec marches et gravité.
   bouger(c, dt) {
     const d = Math.hypot(c.v.x, c.v.z) * dt, n = Math.max(1, Math.ceil(d / 0.12));
@@ -125,7 +133,7 @@ export class Monde {
     }
     this.gc = new Float32Array(N); this.gt = new Int32Array(N); this.gp = new Int32Array(N); this.fait = new Int32Array(N); this.run = 0; this.N = N;
     // garde seulement ce qui est accessible à pied depuis le centre de la piste
-    const a = this.noeud(0, 0, 3); this.ok = new Uint8Array(N); const q = [a]; this.ok[a] = 1;
+    const a = this.noeud(...(this.carte.depart_navigation || [0, 0, 3])); this.ok = new Uint8Array(N); const q = [a]; this.ok[a] = 1;
     while (q.length) { const n = q.pop(), v = V[n]; for (let k = 0; k < v.length; k += 2) if (!this.ok[v[k]]) { this.ok[v[k]] = 1; q.push(v[k]); } }
     this.libres = []; for (let n = 0; n < N; n++) if (this.ok[n]) this.libres.push(n);
   }

@@ -1,6 +1,6 @@
 {
-  "nom": "Varko",
-  "modele": "varko.glb",
+  "nom": "Bastion",
+  "modele": "persos/swat.glb",
   "hauteur_m": 1.86,
   "avant": "+Z (glTF)",
   "images_par_seconde": 30,

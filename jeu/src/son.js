@@ -8,7 +8,7 @@ export class Son {
   }
   // à zéro, la sortie est coupée pour de bon
   regler(v) { this.volume = v = Math.max(0, +v || 0); if (!this.c) return; const p = this.g.gain; p.cancelScheduledValues(0); p.value = v; if (v > 0) { if (this.coupe) { this.g.connect(this.lim); this.coupe = false; } this.c.resume(); } else if (!this.coupe) { this.g.disconnect(); this.coupe = true; this.c.suspend(); } }
-  get muet() { return !this.c || this.volume <= 0; }
+  get muet() { return !this.c || this.volume <= 0 || this.bloque; }
   temps() { return performance.now() / 1000 * BPM / 60; }
   env(g, t, a, d, v) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
   osc(type, f, t, a, d, v, sortie, f2) { const o = this.c.createOscillator(), g = this.c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d * .7); this.env(g, t, a, d, v); o.connect(g); g.connect(sortie); o.start(t); o.stop(t + a + d + .02); return o; }
@@ -38,8 +38,13 @@ export class Son {
   recharge(genre, p, vit = 1) { const v = p ? .35 : .3, c = (f, k, t) => this.clic(f, v * k, p, t / vit); if (genre === 'Poing') { c(1700, .9, .26); c(1000, .7, .5); c(1200, 1.3, 1.17); c(2300, 1.4, 1.46); return; } c(1500, 1, .42); c(900, .8, .62); c(1800, 1, 1.72); c(1100, 1.4, 2.05); if (genre === 'Recharge_complete') { c(2100, 1.2, 2.52); c(1300, 1.5, 2.72); } }
   verrou(p) { const v = p ? .3 : .3; this.clic(2100, v, p, .20); this.clic(1250, v * 1.4, p, .44); }
   pas(p, fort = 1) { if (this.muet) return; const t = this.c.currentTime, s = this.lieu(p, 2); this.souffle('lowpass', 340 + Math.random() * 200, .8, t, .002, .07, (p ? .5 : .13) * fort, s); this.souffle('bandpass', 1900, 1, t + .01, .001, .025, (p ? .10 : .03) * fort, s); }
-  touche(tete) { if (this.muet) return; const t = this.c.currentTime; this.osc('triangle', tete ? 1500 : 980, t, .001, .06, .22, this.g); if (tete) this.osc('triangle', 2250, t + .03, .001, .08, .16, this.g); }
-  mort() { if (this.muet) return; const t = this.c.currentTime; this.osc('triangle', 660, t, .003, .10, .2, this.g); this.osc('triangle', 990, t + .07, .003, .16, .2, this.g); }
+  // touche confirmée : un « tic » sec et court, plus clair à la tête
+  touche(tete) { if (this.muet) return; const t = this.c.currentTime, h = 1 + Math.random() * .05; this.souffle('highpass', 5200, .8, t, .0005, .022, .34, this.g); this.souffle('bandpass', 2600 * h, 3.5, t, .0005, .035, .42, this.g); this.osc('sine', 1750 * h, t, .0005, .035, .20, this.g, 1150); if (tete) { this.osc('sine', 3150, t + .012, .0005, .13, .17, this.g); this.osc('sine', 4720, t + .012, .0005, .09, .08, this.g); } }
+  // élimination : coup sourd puis deux notes qui montent
+  mort(tete) { if (this.muet) return; const t = this.c.currentTime + .02; this.osc('sine', 210, t, .001, .12, .55, this.g, 62); this.souffle('bandpass', 1500, 1.2, t, .0005, .05, .34, this.g); [[784, .035], [1175, .10], ...(tete ? [[1568, .165]] : [])].forEach(([f, d]) => { this.osc('triangle', f, t + d, .002, .20, .17, this.g); this.osc('sine', f * 2, t + d, .002, .12, .05, this.g); }); }
+  lame(p) { if (this.muet) return; const t = this.c.currentTime, s = this.lieu(p, 2.5); this.souffle('bandpass', 1700, 1.4, t + .05, .05, .11, p ? .5 : .28, s); this.souffle('highpass', 4200, 1, t + .08, .02, .07, p ? .2 : .1, s); }
+  entaille(p) { if (this.muet) return; const t = this.c.currentTime, s = this.lieu(p, 2.5), v = p ? .8 : .5; this.souffle('lowpass', 900, .8, t, .001, .09, v, s); this.souffle('bandpass', 3100, 2, t, .001, .05, v * .6, s); this.osc('sine', 150, t, .001, .10, v * .8, s, 55); }
+  grimpe() { if (this.muet) return; const t = this.c.currentTime; this.souffle('lowpass', 700, .7, t, .02, .12, .22, this.g); this.souffle('bandpass', 1300, .9, t + .13, .01, .10, .14, this.g); }
   blesse() { if (this.muet) return; const t = this.c.currentTime; this.souffle('lowpass', 700, 1, t, .001, .10, .5, this.g); this.osc('sine', 120, t, .001, .12, .4, this.g, 60); }
   siffle(p) { if (this.muet) return; this.souffle('bandpass', 3200, 2.5, this.c.currentTime, .004, .07, .25, this.lieu(p, 1)); }
   signal(k = 0) { if (this.muet) return; const t = this.c.currentTime; [440, 660, 880].slice(0, k + 1).forEach((f, i) => this.osc('sine', f, t + i * .11, .005, .22, .2, this.g)); }
