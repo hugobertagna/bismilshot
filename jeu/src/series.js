@@ -27,7 +27,7 @@ export class Series {
   // compte les éliminations d'affilée ; une mort remet à zéro, les séries gagnées restent
   compter(e, par) {
     e.serie = 0; if (!par || par === e || par.eq === e.eq || this.B) return; par.serie = (par.serie || 0) + 1; par.dispo ??= { drone: 0, missile: 0, bombe: 0 };
-    for (const [k, s] of Object.entries(SERIES)) if (par.serie === s.n && (k !== 'missile' || this.ciel)) { par.dispo[k]++; par.tSerie = this.x.temps() + 2 + Math.random() * 3; if (par === this.J.joueur) { this.x.message(`${s.nom} prêt : touche ${this.x.touche(s.touche)}`); this.x.S.signal(1); this.x.voix?.({ drone: 'drone_pret', missile: 'missile_pret', bombe: 'bombe_prete' }[k]); } }
+    for (const [k, s] of Object.entries(SERIES)) if (par.serie === s.n && (k !== 'missile' || this.ciel)) { par.dispo[k]++; par.tSerie = this.x.temps() + 2 + Math.random() * 3; if (par === this.J.joueur) { this.x.debloque(s.nom, this.x.touche(s.touche)); this.x.S.signal(1); this.x.voix?.({ drone: 'drone_pret', missile: 'missile_pret', bombe: 'bombe_prete' }[k]); } }
   }
   // demande du joueur ; en ligne, c'est l'hôte qui valide
   appeler(k) {

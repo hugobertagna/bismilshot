@@ -88,6 +88,18 @@
   "defaite": {
    "fichier": "defaite.mp3",
    "texte": "Défaite. On se replie."
+  },
+  "gagne": {
+   "fichier": "gagne.mp3",
+   "texte": "Vous avez gagné."
+  },
+  "perdu": {
+   "fichier": "perdu.mp3",
+   "texte": "Vous avez perdu."
+  },
+  "egalite": {
+   "fichier": "egalite.mp3",
+   "texte": "Égalité."
   }
  }
 }
