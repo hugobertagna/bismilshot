@@ -30,7 +30,7 @@ Avec [Node.js](https://nodejs.org), double-clique sur `jouer.bat` ou lance `node
 
 ## Textures, ciels et sons
 
-[Poly Haven](https://polyhaven.com) pour les photos de matières, les objets scannés et les ciels, et [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) pour les tirs enregistrés. Les deux sont en CC0.
+[Poly Haven](https://polyhaven.com) pour les photos de matières, les objets scannés et les ciels, et [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) pour les tirs enregistrés. Les cris des contaminés viennent de Joseph Sardin, [LaSonothèque](https://lasonotheque.org) (domaine public). Les deux sont en CC0.
 
 ## Modèles 3D
 

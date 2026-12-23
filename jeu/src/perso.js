@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { eclairer, ambiance } from './rendu.js';
-import { habiller, peindre, matiere, projeter } from './armes.js';
+import { ARMES, habiller, peindre, matiere, projeter } from './armes.js';
 import { monter, valider, relever, equiperPieces, lieuPoignee, ancres } from './accessoires.js';
 const JAMBES = /^(Root|Hips|(Left|Right)(UpperLeg|LowerLeg|Foot|Toes))\./, X = new THREE.Vector3(1, 0, 0), HAUT = new THREE.Vector3(0, 1, 0);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), v5 = V(), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), qa = Q(), qb = Q(), mix = (a, b, t) => a + (b - a) * t, doux = t => t * t * (3 - 2 * t), pal = (t, a, b) => doux(Math.max(0, Math.min(1, (t - a) / (b - a))));
@@ -127,9 +127,14 @@ class Porteur {
   }
   oterArmes() { for (const k in this.sac) { this.sac[k].acc?.forEach(o => o.userData.propre?.dispose()); this.sac[k].mats?.forEach(m => m.dispose()); this.sac[k].ma.stopAllAction(); } this.mats.forEach(m => m.dispose()); }
 }
+// armes qui n'existent qu'à Quai 13 : chargées avec la map, elles reprennent les gestes de leur arme de base
+export function ajouterArmes(L, sansFlash) {
+  B.sansFlash = sansFlash; for (const id in L) { const b = ARMES[id].base; if (id === 'fulgur') for (const q of L[id]) { const k = new THREE.Mesh(new THREE.CapsuleGeometry(.0058, .036, 8, 20).rotateZ(Math.PI / 2).translate(.076, .020, 0), new THREE.MeshStandardMaterial({ name: 'ext_lueur', color: 0x120a20, emissive: 0xa77bff, emissiveIntensity: 3.2, roughness: .3 })); k.name = 'ampoule'; let c = null; q.scene.traverse(o => { if (/^corps_arme/.test(o.name) && !c) c = o; }); (c || q.scene).add(k); }
+    for (const q of L[id]) projeter(q.scene); B.armes[id] = L[id]; relever(id, L[id][0].scene); B.gm[id] = B.gm[b]; B.fx.echelle[id] = B.fx.echelle[b]; B.fx.tenue[id] = B.fx.tenue[b]; }
+}
 export const COUPE = .62; // durée du geste, en secondes
 // modèle d'une arme seule, pour les caisses et les murs
-export function modeleArme(id, amb) { const g = clone(B.armes[id][1].scene), J = []; g.traverse(o => { if (/^chargeur_plein/.test(o.name)) J.push(o); if (o.isMesh) { o.material = peindre(eclairer(habiller(o.material, 'origine'), 'D', amb)); o.layers.enable(1); } }); J.forEach(o => o.removeFromParent()); return g; }
+export function modeleArme(id, amb, skin = 'origine') { const g = clone(B.armes[id][1].scene), J = []; g.traverse(o => { if (/^chargeur_plein/.test(o.name)) J.push(o); if (o.isMesh) { o.material = peindre(eclairer(habiller(o.material, skin), 'D', amb)); o.layers.enable(1); } }); J.forEach(o => o.removeFromParent()); return g; }
 let gesteSol = null; export const donnerGesteSol = c => { gesteSol = c; };
 export class Corps extends Porteur {
   constructor(scene, couleur, rendu, id) {
@@ -177,7 +182,7 @@ export class Corps extends Porteur {
   }
   garder3() { this.pose3 ??= Object.entries(this.os).filter(([n]) => /^(Left|Right)(UpperArm|LowerArm|Hand|Index|Middle|Thumb)|^Spine$/.test(n)).map(([, o]) => [o, Q()]); for (const [o, q] of this.pose3) q.copy(o.quaternion); this.posee = true; }
   rendre3() { if (this.posee) for (const [o, q] of this.pose3) o.quaternion.copy(q); }
-  tir() { if (!this.main.A.son.feutre) { this.tFl = .035; this.fl.material.rotation = Math.random() * 6.3; } this.tirArme(); }
+  tir() { if (!this.main.A.son.feutre && !this.main.A.trait && !B.sansFlash?.()) { this.tFl = .035; this.fl.material.rotation = Math.random() * 6.3; } this.tirArme(); }
   heurter(d, f = 1) { this.haxe ??= V(); this.haxe.set(d.z, 0, -d.x); if (this.haxe.lengthSq() < .01) this.haxe.set(1, 0, 0); this.haxe.normalize(); this.hk = Math.min(1.3, (this.hk || 0) * .4 + .8 * f); }
   verrou(v) { const a = this.haut.jouer('Recharge_complete', { boucle: false, relance: true, fondu: .1, vitesse: v }); a.time = VERROU; }
   recharger(n, v = 1) { if (this.main.A.poing) return; this.haut.jouer(n, { boucle: false, relance: true, vitesse: v }); this.arm.jouer(n, { boucle: false, fondu: 0, relance: true, vitesse: v }); }
@@ -219,6 +224,7 @@ export const CALAGE = {
   tonnerre: { Left: { u: { thumb2: -.16, thumb3: -.40 } }, Right: { u: { thumb2: -.18, thumb3: -.45 }, d: [-.0015, .005, .004] } },
 };
 export const TAILLE = { silence: 1.2 };
+export const INJ = 2.3, DINSP = 2.7; // injection, inspection de l'arme (secondes)
 export class Bras extends Porteur {
   constructor(rendu, id) {
     super(true, id); this.R = rendu; rendu.vue.add(this.g); this.tV = 0; this.fl = rendu.flamme(.26); this.s.add(this.fl); this.tFl = 0; this.recul = 0; this.balx = this.baly = 0; this.bob = 0; this.sp = 0; this.re = 0; this.montre = 0; this.etabli = new Etabli(rendu); this.equiper('nocturne');
@@ -226,19 +232,19 @@ export class Bras extends Porteur {
   }
   maj(j, dt) {
     const A = this.main.A, vit = Math.hypot(j.v.x, j.v.z), k = (v, c, l) => v + (c - v) * Math.min(1, dt * l), C = this.R.camVue; this.sp = k(this.sp, j.sprint && vit > 4 && !j.recharge && !(LEVEE[this.main.id] && !this.blanche) ? 1 : 0, 9); this.re = 0; { const on = j.sprint && vit > 4 && !j.recharge && !this.blanche && !!LEVEE[this.main.id]; this.hr = Math.max(0, Math.min(1, (this.hr || 0) + (on ? dt / .30 : -dt / .20))); }
-    const e = this.main, os = this.os; if (this.blanche) this.tenirLame5(j, dt); else {
+    const e = this.main, os = this.os; if (this.inj > 0) { this.inj -= dt; this.injecter(j, 1 - Math.max(0, this.inj) / INJ); e.a.visible = false; if (this.jl) this.jl.o.visible = false; if (this.inj <= 0) this.finInj(); } else if (this.blanche) this.tenirLame5(j, dt); else {
       if (j.recharge && !this.enR) this.rVide = !!j.vide || j.recharge === 'Recharge_complete'; this.enR = !!j.recharge; this.tV = j.recharge ? 0 : Math.max(0, this.tV - dt);
       const n = j.recharge ? (this.rVide ? 'complete' : 'rapide') : this.tV > 0 ? 'verrou' : null, r = j.recharge ? Math.min(.999, j.tR / j.dRech) : 1 - this.tV / DV; let pr = 1; // pr : la main tient l'arme
       if (n) { const x = this.c.jouer(n, { boucle: false, fondu: .07, vitesse: 0 }); x.time = r * x.getClip().duration; pr = n === 'verrou' ? 1 : 1 - pal(r, .02, .12) * (1 - pal(r, .88, .99)); } else if (this.c.n !== 'tir' || !this.c.a.tir.isRunning()) this.c.jouer('tenir', { fondu: .05 });
       this.rendre(); this.mix.update(dt); this.garder(); const M = os.MArme, D = os.MCulasse, C5 = os.MChargeur, w = n ? 1 : .6 * (1 - .8 * j.mire), P0 = A.poing ? S0.poing : S0.long, s = this.s; s.quaternion.copy(S0.q).multiply(q1.copy(S0.I).slerp(M.quaternion, w)); s.position.copy(P0).add(v1.copy(M.position).multiplyScalar(w).applyQuaternion(S0.q));
       if (e.cu) { e.cu.quaternion.copy(D.quaternion); e.cu.position.copy(e.cu0).applyQuaternion(D.quaternion).add(D.position); if (A.poing && (n ? this.rVide && r < .80 : j.vide)) e.cu.position.x = Math.min(e.cu.position.x, e.cu0.x - .030); } if (e.pg) { e.pg.quaternion.copy(os.MPoignee.quaternion); e.pg.position.copy(os.MPoignee.position); }
       if (e.ch) { const plein = !j.recharge || !this.rVide || r > .40; for (const c of [e.ch, e.cp]) if (c) { c.quaternion.copy(C5.quaternion); c.position.copy(e.ch0).applyQuaternion(C5.quaternion).add(C5.position); } if (e.cp) { e.cp.visible = plein; e.ch.visible = !plein || !!e.acc?.some(o => o.parent === e.ch); } }
-      this.g.updateMatrixWorld(true); if (CALAGE[e.id] && pr > .001) this.caler(CALAGE[e.id], pr, e.prise ? 0 : pr); if (this.hr > .001 && LEVEE[e.id]) this.lever(LEVEE[e.id], j, vit); if (e.prise && pr > .001) this.priseAvant(e.prise, pr);
+      this.g.updateMatrixWorld(true); if (CALAGE[e.id] && pr > .001) this.caler(CALAGE[e.id], pr, e.prise ? 0 : pr); if (this.hr > .001 && LEVEE[e.id]) this.lever(LEVEE[e.id], j, vit); if (this.insp > 0) { if (n || this.hr > .01 || j.mire > .05 || j.change > 0 || j.coupe > 0 || j.cycle > 0) this.insp = 0; else { this.insp -= dt; this.montrer(1 - Math.max(0, this.insp) / DINSP, A); } } if (e.prise && pr > .001 && !(this.insp > 0)) this.priseAvant(e.prise, pr);
     }
     if (!this.blanche && (j.coupe > 0 || this.lame?.visible)) this.trancher(j.coupe > 0 ? 1 - j.coupe / COUPE : 0, V().copy(this.hanche).setY(1.60), 0, 0);
     this.recul = k(this.recul, 0, 13); this.balx = k(this.balx, j.dl * -.9, 8); this.baly = k(this.baly, j.dt * -.9, 8); const Rz = this.rz ??= { z: 0, vz: 0, x: 0, vx: 0, r: 0, vr: 0, y: 0, vy: 0, c: 0, p: 0 }; for (const n in Rz) if (!Number.isFinite(Rz[n])) Rz[n] = 0; for (const n of ['balx', 'baly', 'sp', 'bob', 'recul', 'hr']) if (!Number.isFinite(this[n])) this[n] = 0; /* une valeur invalide ferait disparaître l'arme pour toujours */ for (let n = 0, h = Math.min(dt, .05) / 3; n < 3; n++) for (const [a, v, K, F] of [['z', 'vz', 420, 24], ['x', 'vx', 330, 20], ['r', 'vr', 260, 15], ['y', 'vy', 300, 19]]) { Rz[v] += (-K * Rz[a] - F * Rz[v]) * h; Rz[a] += Rz[v] * h; }
-    const lat = -(j.v.x * Math.cos(j.lacet) - j.v.z * Math.sin(j.lacet)); Rz.c = k(Rz.c, lat / 6, 6); if (j.ausol && this.air) Rz.vy += Math.min(1.6, .5 + (this.chute || 0) * .16); this.air = !j.ausol; if (this.air) this.chute = Math.max(0, -j.v.y); Rz.p = k(Rz.p, j.ausol ? 0 : Math.max(-1, Math.min(1, j.v.y / 5)), 7); if (j.ausol) this.bob += dt * vit * 2.25; const a = 1 - j.mire * .88, amp = Math.min(1, vit / 4.5) * a, ch = Math.max(j.change > 0 ? doux(1 - Math.abs(j.change / j.dChange * 2 - 1)) : 0, 1.25 * doux(j.occ || 0));
-    const gr = this.vitrine || this.blanche ? 1 : TAILLE[this.main.id] || 1; if (this.s.scale.x !== gr) this.s.scale.setScalar(gr); this.g.updateMatrixWorld(true); { const P0 = A.poing ? S0.poing : S0.long; v1.set(...A.mire[0]).multiplyScalar(gr).applyQuaternion(S0.q).add(P0); v2.set(...A.mire[1]).multiplyScalar(gr).applyQuaternion(S0.q).add(P0); } this.fl.visible = (this.tFl -= dt) > 0; if (this.blanche) this.fl.visible = false; this.g.visible = !j.mort && !(!this.blanche && A.lunette && j.mire > .86); this.peau.forEach(o => { o.visible = !this.vitrine; });
+    const lat = -(j.v.x * Math.cos(j.lacet) - j.v.z * Math.sin(j.lacet)); Rz.c = k(Rz.c, lat / 6, 6); if (j.ausol && this.air) Rz.vy += Math.min(1.6, .5 + (this.chute || 0) * .16); this.air = !j.ausol; if (this.air) this.chute = Math.max(0, -j.v.y); Rz.p = k(Rz.p, j.ausol ? 0 : Math.max(-1, Math.min(1, j.v.y / 5)), 7); if (j.ausol) this.bob += dt * vit * 2.25; const a = 1 - j.mire * .88, amp = Math.min(1, vit / 4.5) * a, ch = Math.max(j.change > 0 ? doux(1 - Math.abs(j.change / j.dChange * 2 - 1)) * (this.inj > 0 ? 0 : 1) : 0, 1.25 * doux(j.occ || 0));
+    const gr = this.vitrine || this.blanche || this.inj > 0 ? 1 : TAILLE[this.main.id] || 1; if (this.s.scale.x !== gr) this.s.scale.setScalar(gr); this.g.updateMatrixWorld(true); { const P0 = A.poing ? S0.poing : S0.long; v1.set(...A.mire[0]).multiplyScalar(gr).applyQuaternion(S0.q).add(P0); v2.set(...A.mire[1]).multiplyScalar(gr).applyQuaternion(S0.q).add(P0); } this.fl.visible = (this.tFl -= dt) > 0; if (this.blanche) this.fl.visible = false; this.g.visible = !j.mort && !(!this.blanche && A.lunette && j.mire > .86); this.peau.forEach(o => { o.visible = !this.vitrine; });
     if (this.vitrine) { // écran des classes : l'arme seule, qui pivote doucement
       this.s.position.copy(A.poing ? S0.poing : S0.long); this.s.quaternion.copy(S0.q); this.g.updateMatrixWorld(true);
       if (e.cu) { e.cu.quaternion.identity(); e.cu.position.copy(e.cu0); } if (e.pg) { e.pg.quaternion.identity(); e.pg.position.set(0, 0, 0); } this.etabli.cadrer(this, dt); this.g.visible = true; return;
@@ -247,7 +253,11 @@ export class Bras extends Porteur {
     this.camR.set(-Rz.x * (1 - .72 * j.mire) - Rz.p * .035 * a + Math.sin(performance.now() / 1300) * .0022 * a + this.sp * (A.poing ? .02 : .03) + this.re * -.36 + ch * .55, Math.PI + this.balx * .4 * a - this.sp * (A.poing ? .10 : .24), this.sp * .16 + (Rz.r * (1 - .5 * j.mire)) + Rz.c * .050 * a + this.balx * .22 * a + Math.sin(this.bob) * .010 * amp); C.quaternion.setFromEuler(this.camR); if (j.mire > .001) { this.mat.lookAt(v1, v2, C.up); q1.setFromRotationMatrix(this.mat); C.quaternion.slerp(q1, j.mire); C.rotateZ(Rz.r * .5 * j.mire); C.rotateX(-Rz.x * .16 * j.mire); } const f = 56 - (56 - (A.champ && this.main.A5?.optique === 'origine' ? A.champ : 42)) * j.mire; if (Math.abs(C.fov - f) > .01) { C.fov = f; C.updateProjectionMatrix(); }
   }
   oter() { this.R.vue.remove(this.g); this.mix.stopAllAction(); this.oterArmes(); this.g.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); this.fl.material.dispose(); }
-  tir() { const A = this.main.A, Rz = this.rz, f = Math.min(3, .55 + A.recul[0] * .55); this.recul = Math.min(2.6, this.recul + f); if (Rz) { const pg = A.poing; Rz.vz += pg ? .42 * f + .18 : .74 * f + .30; Rz.vx += (pg ? 1.15 + Math.random() * .4 : .48 + Math.random() * .30) * f; Rz.vr += (Math.random() - .42) * 1.15 * Math.min(1.8, f); } if (!A.son.feutre) { this.tFl = .032; this.fl.material.rotation = Math.random() * 6.3; this.fl.scale.setScalar(.20 + Math.random() * .14); } this.tirArme(); this.fl.getWorldPosition(this.R.eclairVue.position); this.R.eclairVue.intensity = A.son.feutre ? .1 : .8; }
+  tir() { this.insp = 0; const A = this.main.A, Rz = this.rz, f = Math.min(3, .55 + A.recul[0] * .55); this.recul = Math.min(2.6, this.recul + f); if (Rz) { const pg = A.poing; Rz.vz += pg ? .42 * f + .18 : .74 * f + .30; Rz.vx += (pg ? 1.15 + Math.random() * .4 : .48 + Math.random() * .30) * f; Rz.vr += (Math.random() - .42) * 1.15 * Math.min(1.8, f); } if (!A.son.feutre && !A.trait && !this.R.sansFlash) { this.tFl = .032; this.fl.material.rotation = Math.random() * 6.3; this.fl.scale.setScalar(.20 + Math.random() * .14); } this.tirArme(); this.fl.getWorldPosition(this.R.eclairVue.position); this.R.eclairVue.color.setHex(A.trait || 0xffb060); this.R.eclairVue.intensity = this.R.sansFlash ? 0 : A.son.feutre ? .1 : .8; }
+  // inspecte l'arme en main ; le couteau, lui, passe d'une main à l'autre
+  inspecter() { if (this.blanche || this.insp > 0 || this.inj > 0) return false; this.insp = DINSP; return true; }
+  piquer(o) { this.seringue?.removeFromParent(); this.seringue = o; this.R.vue.add(o); o.visible = false; this.inj = INJ; this.insp = 0; }
+  finInj() { this.inj = 0; if (this.main) this.main.a.visible = !this.blanche; if (this.jl && this.blanche) this.jl.o.visible = true; this.seringue?.removeFromParent(); this.seringue = null; this.rendre(); }
   verrou() { this.tV = DV; }
   recharger() {}
   // arme en main : gestes propres au modèle, taille des mains, et prise sous le canon
@@ -276,6 +286,25 @@ export class Bras extends Porteur {
   }
   // main gauche en poing autour de la poignée ajoutée sous le canon
   priseAvant(p, k) { const s = this.s, W = s.getWorldQuaternion(Q()), H = this.os.LeftHand, m = H.getWorldPosition(V()), q = H.getWorldQuaternion(Q()); this.atteindre('Left', m.lerp(s.localToWorld(v1.copy(p.p)).clone(), k), q.slerp(W.multiply(p.q), k)); this.doigts('Left', null, B.fx.poses.poing, k); }
+  // montre l'arme : un flanc, puis elle tourne en l'air entre les deux mains, puis retour. k : 0 à 1
+  montrer(k, A) {
+    const s = this.s, os = this.os, env = doux(Math.min(1, k / .16)) * (1 - doux(Math.max(0, (k - .86) / .14))), vol = Math.max(0, Math.min(1, (k - .46) / .30)), l = vol > 0 && vol < 1 ? Math.sin(vol * Math.PI) : 0, flanc = Math.sin(Math.min(1, Math.max(0, (k - .08) / .36)) * Math.PI), G = V().fromArray(B.fx.tenue[this.main.id].Right.k), qs = s.getWorldQuaternion(Q()), qi = qs.clone().invert(), M = {};
+    for (const m of ['Left', 'Right']) { const H = os[m + 'Hand']; M[m] = { p: s.worldToLocal(H.getWorldPosition(V())), q: qi.clone().multiply(H.getWorldQuaternion(Q())) }; }
+    const P = s.localToWorld(G.clone()), rot = Q().setFromEuler(new THREE.Euler(-.16 * env - .10 * flanc, (A.poing ? .50 : .62) * flanc + .30 * env, (A.poing ? .75 : .55) * flanc, 'YXZ')), q0 = rot.multiply(qs); P.addScaledVector(V(A.poing ? .035 : .070, A.poing ? .045 : .035, A.poing ? -.03 : .02), env);
+    const place = q => V().copy(P).sub(V().copy(G).applyQuaternion(q)); s.quaternion.copy(q0); s.position.copy(place(q0)); this.g.updateMatrixWorld(true); const but = {}; for (const m of ['Left', 'Right']) but[m] = { p: s.localToWorld(M[m].p.clone()), q: q0.clone().multiply(M[m].q) };
+    but.Left.p.y -= .020 * l; but.Right.p.y -= .028 * l; for (const m of ['Left', 'Right']) this.atteindre(m, but[m].p, but[m].q, V(m === 'Left' ? .5 : -.5, -1, 0)); const O = B.fx.poses.ouvert, ou = Math.min(1, l * 1.8) * .75; if (ou > 0) for (const m of ['Left', 'Right']) this.doigts(m, null, O, ou);
+    if (vol > 0 && vol < 1) { const c = V(A.poing ? -.02 : .06, 0, 0), t = doux(vol) * Math.PI * 2, axe = A.poing ? V(0, 0, 1) : V(1, 0, 0), q = q0.clone().multiply(Q().setFromAxisAngle(axe, A.poing ? -t * 2 : t * 2)), C0 = V().copy(c).applyQuaternion(q0).add(place(q0)); s.quaternion.copy(q); s.position.copy(C0).sub(V().copy(c).applyQuaternion(q)); s.position.y += l * (A.poing ? .10 : .075); s.updateMatrixWorld(true); }
+  }
+  // injection : l'avant-bras gauche se présente, la main droite y plante la seringue et pousse le piston. k : 0 à 1
+  injecter(j, k) {
+    const os = this.os, P = B.fx.poses, s = this.s, h = this.hanche, p2 = (a, b) => doux(Math.max(0, Math.min(1, (k - a) / (b - a)))); s.position.copy(S0.long); s.quaternion.copy(S0.q); for (const n in P.bras) os[n].quaternion.fromArray(P.bras[n]); this.g.updateMatrixWorld(true); for (const [m, x] of [['R_arm', -.19], ['L_arm', .19]]) { v1.set(h.x + x * 1.15, 1.69 - .31, h.z - .10); os[m].position.copy(this.rig.worldToLocal(v1)); } this.g.updateMatrixWorld(true);
+    const oeil = V(h.x, h.y, h.z), e = p2(0, .20) * (1 - p2(.84, 1)), va = p2(.22, .40), pousse = p2(.44, .66), sort = p2(.70, .84), T = V(Math.sin(k * 90) * .0016, 0, 0).multiplyScalar(pousse * (1 - sort)), base = (m, f, d) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(f, d), f, d)), sens = m => { const H = os[m + 'Hand'], qh = H.getWorldQuaternion(Q()), i = os[m[0] + '_middle1'].getWorldPosition(V()).sub(H.getWorldPosition(V())).normalize(), a = os[m[0] + '_point1'].getWorldPosition(V()).sub(os[m[0] + '_pink1'].getWorldPosition(V())), t = a.addScaledVector(i, -a.dot(i)).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(i, t, V().crossVectors(i, t))).premultiply(Q()).premultiply(qh.invert()); };
+    const repere = (i, t) => { const a = i.clone().normalize(), b = t.clone().addScaledVector(a, -t.dot(a)).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, b, V().crossVectors(a, b))); }, oriente = (m, i, t) => repere(i, t).multiply(sens(m).invert());
+    const mg = V(-.020, -.060 - .34 * (1 - e), .47).add(oeil).add(T); this.atteindre('Left', mg, oriente('Left', V(-.90, .12, .30), V(-.10, .55, .85)), V(.75, -.75, -.1)); this.doigts('Left', null, P.ferme, .82); this.g.updateMatrixWorld(true);
+    const po = os.LeftHand.getWorldPosition(V()), co = os.LeftLowerArm.getWorldPosition(V()), pique = po.clone().lerp(co, .52), av = co.clone().sub(po).normalize(), dir = V(.42, -.82, .28).normalize(), rec = .15 * (1 - va) + .17 * sort, pointe = pique.clone().addScaledVector(dir, -.030 - rec); pointe.y -= .30 * (1 - e);
+    const S = this.seringue; if (S) { S.visible = true; S.position.copy(pointe).addScaledVector(dir, -.044); S.quaternion.setFromUnitVectors(V(0, -1, 0), dir); const L = S.userData.L.dose; if (L) { L.scale.y = 1 - .93 * pousse; L.position.y = -.128 * .93 * pousse; } }
+    const md = pointe.clone().addScaledVector(dir, -.112).addScaledVector(V(-.055, -.01, -.045), 1); this.atteindre('Right', md, oriente('Right', V(.62, -.10, .72), V(.35, .9, -.2)), V(-.8, -.7, -.1)); this.doigts('Right', null, P.ferme, .80 + .15 * pousse); const c = os.R_thumb2; if (c) c.quaternion.slerp(q1.fromArray(P.ouvert.R_thumb2), .7 * (1 - pousse));
+  }
   // couteau en main : les bras partent des épaules du joueur
   tenirLame5(j, dt) {
     const os = this.os, P = B.fx.poses, s = this.s, h = this.hanche; s.position.copy(S0.long); s.quaternion.copy(S0.q); for (const n in P.bras) os[n].quaternion.fromArray(P.bras[n]); this.g.updateMatrixWorld(true);
