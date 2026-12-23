@@ -1,6 +1,7 @@
 // Quai 13 : manches de contaminés, barricades, crédits, caisses, distributeurs, établi et réanimation.
 // L'hôte décide de tout ; les invités envoient leurs demandes et affichent ce que l'hôte annonce.
 import * as THREE from 'three';
+import { Laser } from './laser.js';
 import { K, objet, Contamine, Flux, lumiereZ } from './zcorps.js';
 import { ARMES, fusion } from './armes.js';
 import { monter, valider } from './accessoires.js';
@@ -43,7 +44,7 @@ const lueur = (c, s, o = 1) => { const m = new THREE.Sprite(new THREE.SpriteMate
 let cris = null; const chargerCris = S => { if (!S.c || cris) return; cris = Promise.all([0, 1, 2, 3, 4, 5].map(async i => ({ n: 'cri_z_' + i, a: await S.c.decodeAudioData(await (await fetch(`./assets/sons/zombie/cri_${i}.mp3`)).arrayBuffer()), g: 1 }))).then(L => { (S.F ??= {}).cri_z = L; }).catch(() => { cris = null; }); };
 export class Zombies {
   constructor(x, M, r) {
-    Object.assign(this, { x, M, r, d: DIFF[r.niveau] || DIFF.normal, L: [], morts: [], libres: [], n: 0, reste: 0, phase: 'pause', tP: 5, tN: 0, t: 0, id: 0, G: [], B: [], passif: false, g: new THREE.Group(), flux: new Flux(M), avantE: false, avantG: false, cr0: null }); this.J = x.J; this.R = x.R; this.S = x.S; this.R.scene.add(this.g);
+    Object.assign(this, { x, M, r, d: DIFF[r.niveau] || DIFF.normal, L: [], morts: [], libres: [], n: 0, reste: 0, phase: 'pause', tP: 5, tN: 0, t: 0, id: 0, G: [], B: [], passif: false, g: new THREE.Group(), flux: new Flux(M), avantE: false, avantG: false, cr0: null }); this.J = x.J; this.R = x.R; this.S = x.S; this.R.scene.add(this.g); this.laser = new Laser(this.R.scene, this.R, this.S, p => M.sol(p.x, p.y + .3, p.z));
     const Z = M.carte.zombie; this.entrees = Z.entrees.map((e, i) => this.barricade(e, i)); this.Z = Z; this.E = [...Z.equipements, ...Z.murales.map(m => ({ genre: 'mur', ...m }))].map((e, i) => this.poserE(e, i)); this.corps = Array.from({ length: MAXI + 4 }, (_, i) => new Contamine(this.R, i)); this.libres = [...this.corps]; this.C = this.E.filter(e => e.genre === 'coffre'); this.ca = Math.floor(Math.random() * this.C.length); this.tK = 0; this.fermer(); chargerCris(this.S);
     const h = this.h = document.createElement('div'); h.id = 'zomb'; h.innerHTML = '<div class="terre"></div><div class="cred"><em></em><b>0</b><span>crédits</span></div><div class="prod"></div><div class="gre"></div><div class="grace"></div><div class="blanc"></div>'; document.querySelector('#hud').append(h);
   }
@@ -263,12 +264,12 @@ export class Zombies {
   glas() { const S = this.S; if (!S.c || S.muet) return; const t = S.c.currentTime + .05; for (let i = 0; i < 3; i++) for (const [f, v] of [[196, .16], [233, .10], [415, .06], [587, .04]]) S.osc('sine', f * (1 - i * .03), t + i * 1.25, .004, 2.2, v, S.g, f * .985); for (const f of [49, 58.3, 73.4]) S.osc('sawtooth', f, t + 2.6, .9, 3.6, .07, S.g, f * .7); }
   carillon(L, type) { const S = this.S; if (!S.c || S.muet) return; const t = S.c.currentTime + .02; L.forEach((f, i) => { S.osc(type, f, t + i * .085, .004, .30 + (i === L.length - 1 ? .5 : 0), .09, S.g); S.osc('sine', f * 2, t + i * .085, .004, .4, .08, S.g); }); }
   // ---------- pistolet laser
-  trait(a, b, c = 0xa77bff) { const n = a.distanceTo(b); if (n < .2) return; const m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 8, 1, true).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })), h = lueur(c, .42, .9); m.material.color.multiplyScalar(2.2); m.scale.z = Math.min(2.4, n); m.lookAt(V().subVectors(b, a)); this.g.add(m, h); (this.T ??= []).push({ m, h, a: a.clone(), b: b.clone(), n, x: 0 }); }
+  trait(a, b, c) { this.laser.trait(a, b, c); }
   // p : impact. mien : le tir part d'ici, donc c'est à nous de compter les dégâts
-  decharge(p, c, mien) { (this.O ??= []).push({ s: lueur(0xb58cff, .4, 1), l: lueur(0xffffff, .2, .9), t: 0, p: p.clone() }); const o = this.O.at(-1); o.s.position.copy(p); o.l.position.copy(p); this.g.add(o.s, o.l); this.R.gerbe(p, { x: 0, y: 1, z: 0 }, 10, 3.4, .75, .52, 1.0); this.R.eclair.position.copy(p).y += .3; this.R.eclair.color.setHex(0xa77bff); this.R.eclair.intensity = 16; this.S.arcImpact?.(p); if (!mien) return; if (this.passif) this.x.dis({ k: 'z', o: 'la', p: p.toArray().map(r2) }); else this.souffleArc(p, c); }
+  decharge(p, c, mien) { this.laser.impact(p, c.A.zone?.r); if (!mien) return; if (this.passif) this.x.dis({ k: 'z', o: 'la', p: p.toArray().map(r2) }); else this.souffleArc(p, c); }
   souffleArc(p, c) { const Zn = c.A.zone; if (!Zn) return; const f = c.sac[c.i]?.am ? FORCE_MK : 1; for (const z of [...this.L]) { const a = Math.min(z.p.distanceTo(p), V(z.p.x, z.p.y + 1.1, z.p.z).distanceTo(p)); if (a < Zn.r) this.blesser(z, Zn.d * f * (1 - a / (Zn.r * 1.5)), c, false, V(z.p.x, z.p.y + .5, z.p.z), V(z.p.x - p.x, .3, z.p.z - p.z).normalize(), false, true); }
     const a = Math.min(c.p.distanceTo(p), V(c.p.x, c.p.y + 1.1, c.p.z).distanceTo(p)); if (a < 1.7 && !c.mort && !c.z.terre && !(c.tProtege > 0)) { c.pv = Math.max(0, c.pv - 45 * (1 - a / 2.4)); this.dire({ o: 'b', e: this.J.gens.indexOf(c), pv: r2(c.pv), x: r2(p.x), z: r2(p.z) }); if (c.pv <= 0) this.dire({ o: 'te', e: this.J.gens.indexOf(c) }); } }
-  rayons(dt) { for (const q of [...(this.T || [])]) { q.x += dt * 120; if (q.x >= q.n) { this.T.splice(this.T.indexOf(q), 1); q.m.removeFromParent(); q.h.removeFromParent(); q.m.geometry.dispose(); q.m.material.dispose(); q.h.material.dispose(); continue; } q.m.position.lerpVectors(q.a, q.b, borne(q.x / q.n, 0, 1)); q.h.position.copy(q.m.position); } for (const o of [...(this.O || [])]) { o.t += dt * 3.2; if (o.t >= 1) { this.O.splice(this.O.indexOf(o), 1); o.s.removeFromParent(); o.l.removeFromParent(); o.s.material.dispose(); o.l.material.dispose(); continue; } const k = 1 - (1 - o.t) ** 3; o.s.scale.setScalar(.4 + 3.6 * k); o.s.position.y = o.p.y + .2 + 1.3 * k; o.l.position.y = o.p.y + .1 + .4 * k; o.s.material.opacity = (1 - o.t) ** 1.5; o.l.scale.setScalar(.2 + 1.2 * k); o.l.material.opacity = (1 - o.t) ** 3; } }
+  rayons(dt) { this.laser.maj(dt); }
   effort() { const S = this.S; if (!S.c || S.muet) return; const t = S.c.currentTime + .01, b = alea(112, 128); for (const [c, q, v] of [[520, 4, .30], [1050, 6, .13]]) { const k = S.c.createBiquadFilter(); k.type = 'bandpass'; k.frequency.value = c; k.Q.value = q; k.connect(S.g); for (let i = 0; i < 4; i++) S.osc('sawtooth', b * (1 - i * .06), t + i * .035, .006, .06, v, k, b * .7); } S.souffle('bandpass', 900, 1, t, .01, .16, .05, S.g); }
   appel() { const S = this.S; if (!S.c || S.muet) return; const t = S.c.currentTime + .05; for (const [f, d] of [[55, 0], [82.4, .02], [58.3, .9]]) S.osc('sawtooth', f, t + d, .5, 2.2, .06, S.g, f * .94); S.souffle('lowpass', 300, 1, t, .6, 2.2, .10, S.g); S.osc('triangle', 233, t + .2, .02, 2.6, .05, S.g, 231); }
   // armes améliorées : décharge laser. Une note qui plonge, son double désaccordé, un éclat aigu et un grésillement
@@ -293,6 +294,6 @@ export class Zombies {
     const B = A(o.b).filter(Array.isArray).slice(0, 4).map(s => s.map(q => nb(q, 1e6))); for (const b of [...this.B]) if (!B.some(s => s[0] === b.id)) this.oterBonus(b); for (const s of B) { const b = this.B.find(q => q.id === s[0]); if (b) b.t = s[4]; else this.B.push(this.bonus({ id: s[0], g0: GB[s[5]], x: s[1], y: s[2], z: s[3], t: s[4] })); }
   }
   manche() { } mort() { } verifier() { } botAgit() { return false; }
-  oter() { this.LX.forEach((l, i) => this.ouvrir(i, true)); this.corps.forEach(k => k.oter()); this.ser?.removeFromParent(); this.R.scene.remove(this.g); this.g.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.dispose(); }); this.h.remove(); this.L = []; this.morts = []; }
+  oter() { this.laser.oter(); this.LX.forEach((l, i) => this.ouvrir(i, true)); this.corps.forEach(k => k.oter()); this.ser?.removeFromParent(); this.R.scene.remove(this.g); this.g.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.dispose(); }); this.h.remove(); this.L = []; this.morts = []; }
 }
 const J_ = z => z.J;

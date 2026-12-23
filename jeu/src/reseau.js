@@ -7,7 +7,7 @@ import { verifier, EMBLEMES, FORMES, FONDS } from './carte.js';
 import { CARTES } from './cartes.js';
 import { GM } from './modes.js';
 
-const SALONS = 8, VERSION = 11, LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIXE = 'bismilshot-v4-', SILENCE = 14000, PATIENCE = 75000;
+const SALONS = 8, VERSION = 12, LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIXE = 'bismilshot-v4-', SILENCE = 14000, PATIENCE = 75000;
 const a = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), nb = (x, m = 1e4) => (Number.isFinite(x) ? Math.max(-m, Math.min(m, x)) : 0), texte = (x, n) => String(x ?? '').slice(0, n);
 export const NET = { role: null, code: '', id: 0, pairs: new Map(), max: 10, monId: '', info: () => ({}), appel: a => a.close(), recevoir: () => {}, arrive: () => {}, parti: () => {}, tic: () => {} };
 let peer = null, hote = null, vuHote = 0;
