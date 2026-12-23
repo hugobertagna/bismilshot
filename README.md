@@ -45,7 +45,7 @@ Ces modèles sont sous licence [CC BY 4.0](https://creativecommons.org/licenses/
 | Éclipse P-4 | [fps pistol animated](https://sketchfab.com/3d-models/fps-pistol-animated-a8cdd6c2e936484aaf67e1786c8320d9) | DJMaesen |
 | Couteau | [knife animated](https://sketchfab.com/3d-models/knife-animated-f3140db917cc43389c14b5b2536c1dc8) | DJMaesen |
 | Bastion | [S.W.A.T. Operator](https://sketchfab.com/3d-models/swat-operator-9e82fabf26194896b5ad4a364d864eab) | SpatialNeglect (Mateusz Woliński), avec des éléments de ErhanMatur, Bzovius, SrGeneroso, shedmon, Albin et Mayess |
-| Viper | [Game Ready low poly character tactical](https://sketchfab.com/3d-models/game-ready-low-poly-character-tactical-342501b0c84843a3a418319c31ea26fa) | DanlyVostok |
+| Viper | [Game Ready low poly character tactical](https://sketchfab.com/3d-models/game-ready-low-poly-character-tactical-342501b0c84843a3a418319c31ea26fa) | DanlyVostok ; visage et bonnet d'après le modèle de Fauve, par Pure Gamer Studios (JayB3e Grafixs), modifiés |
 | Fauve | [Game Ready Military Character](https://sketchfab.com/3d-models/game-ready-military-character-8cd04f8d8ca94f7fb911fef2d3802f13) | Pure Gamer Studios (JayB3e Grafixs) |
 | Immeuble de la Banque du Port | [Bordeaux Flat 1 corner [France]](https://sketchfab.com/3d-models/bordeaux-flat-1-corner-france-cde0ef76b4ab482bad79d29fe5fb7a88) | Lost Gecko |
 | Maison de schiste | [Fumay House 1 [France]](https://sketchfab.com/3d-models/fumay-house-1-france-b75d4fbbee614c4898ee5214b9fd04aa) | Lost Gecko |

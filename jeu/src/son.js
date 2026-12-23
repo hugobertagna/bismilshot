@@ -205,6 +205,8 @@ export class Son {
   siffle(p) { if (this.a('siffle')) return void this.jouer('siffle', { p, g: 2, r: hasard(.92, 1.1), ref: 1.6, rev: .16, prio: 3, son: false }); if (this.muet) return; this.souffle('bandpass', 3200, 2.5, this.c.currentTime, .004, .07, .25, this.lieu(p, 1)); }
   // pistolet laser : claquement d'arc, note qui plonge, puis crépitement
   arc(p, mur) { const t = this.c.currentTime + .005, s = this.lieu(p, 6), v = (p ? 1 : .55) * (mur ? .4 : 1); this.osc('sawtooth', 1900, t, .002, .20, v * .22, s, 210); this.osc('square', 940, t + .01, .002, .26, v * .10, s, 95); this.osc('sine', 128, t, .002, .30, v * .8, s, 42); this.souffle('bandpass', 4200, 1.4, t, .001, .10, v * .55, s); for (let i = 0; i < 5; i++) this.souffle('highpass', 5200, 2, t + .08 + i * hasard(.035, .06), .001, .018, v * (.28 - i * .045), s); }
+  // clavier de la mallette
+  toucheCode(p, ok) { if (this.muet || !this.c) return; const t = this.c.currentTime + .005, s = p ? this.lieu(p, 3) : this.g, v = p ? .5 : .13; if (ok) { this.osc('square', 1180, t, .002, .09, v, s); this.osc('square', 1570, t + .11, .002, .20, v, s); } else { this.osc('square', 1480 + Math.random() * 60, t, .002, .065, v * .8, s); this.souffle('highpass', 3000, 1, t, .001, .015, v * 1.4, s); } }
   arcImpact(p) { if (this.muet || !this.c) return; const t = this.c.currentTime + .01, s = this.lieu(p, 5); this.osc('sine', 92, t, .002, .38, 1.0, s, 30); this.souffle('lowpass', 900, .6, t, .002, .30, .8, s); this.souffle('bandpass', 3100, 2.2, t, .001, .16, .5, s); this.osc('triangle', 620, t, .002, .24, .16, s, 110); }
   signal(k = 0) { if (this.muet) return; const t = this.c.currentTime; [440, 660, 880].slice(0, k + 1).forEach((f, i) => this.osc('sine', f, t + i * .11, .005, .22, .2, this.g)); }
 }
