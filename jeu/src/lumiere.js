@@ -9,7 +9,7 @@ export const OMBRE = `uniform sampler2DShadow uSs, uSm; uniform mat4 uSsM, uSmM;
 float bruitP( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 float tamis( sampler2DShadow t, mat4 m, vec3 p, float r, float b, float h ) { vec4 q = m * vec4( p, 1.0 ); vec3 c = q.xyz * 0.5 + 0.5; if ( c.x < 0.002 || c.y < 0.002 || c.x > 0.998 || c.y > 0.998 || c.z > 1.0 ) return 1.0; float s = 0.0; for ( int i = 0; i < 8; i ++ ) { float a = float( i ) * 2.39996 + h, d = sqrt( ( float( i ) + 0.5 ) / 8.0 ) * r; s += textureLod( t, vec3( c.xy + vec2( cos( a ), sin( a ) ) * d, c.z - b ), 0.0 ); } return s / 8.0; }`;
 export function eclairer(m, genre, amb, opt = {}) {
-  const mat = !m.transparent && /moquette|tapis|tissu|velours|cuir|papier|rideau|carton|feutre|mousse|terre|caoutchouc|platre|carpet|fabric/i.test(m.name) ? 1 : 0, H = genre === 'D' ? null : habit(m, opt.an || 8), ecaille = !H || H.uv ? 0 : /^tole/.test(m.name) ? 2 : /^(bardage|acier)/.test(m.name) ? 1 : 0, unie = H && !H.garde && !H.uv ? 1 : 0, carte = genre !== 'D', feuille = /^feuille/.test(m.name) ? 1 : 0, eau = m.name === 'eau' ? 1 : 0;
+  const mat = !m.transparent && /moquette|tapis|tissu|velours|cuir|papier|rideau|carton|feutre|mousse|terre|caoutchouc|platre|carpet|fabric/i.test(m.name) ? 1 : 0, H = genre === 'D' ? null : habit(m, opt.an || 8), ecaille = !H || H.uv ? 0 : /^tole/.test(m.name) ? 2 : /^(bardage|acier)/.test(m.name) ? 1 : 0, unie = H && !H.garde && !H.uv ? 1 : 0, carte = genre !== 'D', feuille = /^feuille|^sf_arbre_leaves/.test(m.name) ? 1 : 0, eau = m.name === 'eau' ? 1 : 0;
   if (H) { m.userData.H = H; if (!H.garde) m.map = null; m.normalMap = m.roughnessMap = m.metalnessMap = m.aoMap = null; }
   const uv = H?.uv, dy = opt.soleil;
   m.onBeforeCompile = s => {
@@ -105,11 +105,18 @@ export class Soleil {
     cam.updateProjectionMatrix();
   }
   passe(r, scene, cam, cible) { const f = scene.background, g = scene.overrideMaterial, e = scene.fog, a = r.autoClear; scene.background = null; scene.fog = null; scene.overrideMaterial = this.mat; r.autoClear = true; r.setRenderTarget(cible); r.clear(true, true, false); r.render(scene, cam); r.setRenderTarget(null); scene.background = f; scene.fog = e; scene.overrideMaterial = g; r.autoClear = a; }
+  // feuillage découpé : ombres ajourées, une passe par texture de feuille
+  feuillage(map) { const F = new Map(); map.traverse(o => { if (o.isMesh && o.visible && o.material.alphaTest > 0 && o.material.map) { const m = o.material; if (!F.has(m)) F.set(m, []); F.get(m).push(o); } }); return F; }
+  ajourer(r, scene, map, F) {
+    const v = []; map.traverse(o => { if (o.isMesh && o.visible) { v.push(o); o.visible = false; } }); const f = scene.background, e = scene.fog, a = r.autoClear; scene.background = null; scene.fog = null; r.autoClear = false; r.setRenderTarget(this.fixe);
+    for (const [m, L] of F) { const d = m.userData.ombre ??= new THREE.MeshBasicMaterial({ map: m.map, alphaTest: .45, colorWrite: false, side: THREE.DoubleSide }); for (const o of L) o.visible = true; scene.overrideMaterial = d; r.render(scene, this.cf); for (const o of L) o.visible = false; }
+    scene.overrideMaterial = null; r.setRenderTarget(null); scene.background = f; scene.fog = e; r.autoClear = a; for (const o of v) o.visible = true;
+  }
   rendre(r, scene, map, oeil, persos) {
     if (!this.actif) return; commun.uSc.value.w = persos ? 1 : 0;
     if (Math.hypot(oeil.x - this.c.x, oeil.z - this.c.z) > 5) {
       this.c.copy(oeil); const caches = []; this.viser(this.cf, oeil.x, 0, oeil.z, this.R, 2560); for (const o of scene.children) if (o !== map && o.visible) { caches.push(o); o.visible = false; } map.traverse(o => { if (o.isMesh && o.visible && (o.material.transparent || o.name === 'faisceau' || o.userData.sansOmbre)) { caches.push(o); o.visible = false; } });
-      this.passe(r, scene, this.cf, this.fixe); for (const o of caches) o.visible = true; commun.uSsM.value.multiplyMatrices(this.cf.projectionMatrix, this.cf.matrixWorldInverse); commun.uSc.value.set(oeil.x, oeil.z, this.R * .8, commun.uSc.value.w);
+      const F = this.feuillage(map); for (const [, L] of F) for (const o of L) { caches.push(o); o.visible = false; } this.passe(r, scene, this.cf, this.fixe); if (F.size) this.ajourer(r, scene, map, F); for (const o of caches) o.visible = true; commun.uSsM.value.multiplyMatrices(this.cf.projectionMatrix, this.cf.matrixWorldInverse); commun.uSc.value.set(oeil.x, oeil.z, this.R * .8, commun.uSc.value.w);
     }
     if (persos) { this.viser(this.cm, oeil.x, oeil.y - 1.6, oeil.z, this.Rm, 1536); this.passe(r, scene, this.cm, this.mobile); commun.uSmM.value.multiplyMatrices(this.cm.projectionMatrix, this.cm.matrixWorldInverse); }
   }

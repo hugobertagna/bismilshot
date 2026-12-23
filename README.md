@@ -47,3 +47,14 @@ Ces modèles sont sous licence [CC BY 4.0](https://creativecommons.org/licenses/
 | Bastion | [S.W.A.T. Operator](https://sketchfab.com/3d-models/swat-operator-9e82fabf26194896b5ad4a364d864eab) | SpatialNeglect (Mateusz Woliński), avec des éléments de ErhanMatur, Bzovius, SrGeneroso, shedmon, Albin et Mayess |
 | Viper | [Game Ready low poly character tactical](https://sketchfab.com/3d-models/game-ready-low-poly-character-tactical-342501b0c84843a3a418319c31ea26fa) | DanlyVostok |
 | Fauve | [Game Ready Military Character](https://sketchfab.com/3d-models/game-ready-military-character-8cd04f8d8ca94f7fb911fef2d3802f13) | Pure Gamer Studios (JayB3e Grafixs) |
+| Immeuble de la Banque du Port | [Bordeaux Flat 1 corner [France]](https://sketchfab.com/3d-models/bordeaux-flat-1-corner-france-cde0ef76b4ab482bad79d29fe5fb7a88) | Lost Gecko |
+| Maison de schiste | [Fumay House 1 [France]](https://sketchfab.com/3d-models/fumay-house-1-france-b75d4fbbee614c4898ee5214b9fd04aa) | Lost Gecko |
+| Immeuble en pierre bleue | [Mons Shop 2 [Belgium]](https://sketchfab.com/3d-models/mons-shop-2-belgium-7397096856d3452fa15ae074f460ad36) | Lost Gecko |
+| Maison à croisées | [Nivelles House 1 [Belgium]](https://sketchfab.com/3d-models/nivelles-house-1-belgium-592cc5891ef34ab98abdeaa8b9b1fba8) | Lost Gecko |
+| Maison de brique | [Nivelles House 2 [Belgium]](https://sketchfab.com/3d-models/nivelles-house-2-belgium-65523e6f1e3c46d9930aa727a457cf0f) | Lost Gecko |
+| Maison aux lucarnes | [Nivelles House 9 [Belgium]](https://sketchfab.com/3d-models/nivelles-house-9-belgium-9a6bbcb6da704592b368e29b87cac11d) | Lost Gecko |
+| Berline | [Kiri '86 - Low poly model](https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a) | Daniel Zhabotinsky |
+| Citadine | [Milano '95 - Low poly model](https://sketchfab.com/3d-models/milano-95-low-poly-model-122a22d210234596ad23623588d0d166) | Daniel Zhabotinsky |
+| Break | [Fairheaven SW '84 - Low poly model](https://sketchfab.com/3d-models/fairheaven-sw-84-low-poly-model-aa0becb6e854422596cac6b21bf79787) | Daniel Zhabotinsky |
+| Camion blanc | [LCT 3000 '95 - Low poly model](https://sketchfab.com/3d-models/lct-3000-95-low-poly-model-663a0953c038434a918cb85725c88ffa) | Daniel Zhabotinsky |
+| Arbres | [Realistic Trees Collection](https://sketchfab.com/3d-models/realistic-trees-collection-fe67c886eebf4bcb988d7c45e69995ad) | Jungle Jim |
