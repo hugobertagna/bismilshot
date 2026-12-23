@@ -1,5 +1,5 @@
 // Collisions, tirs contre le décor et navigation. Repère glTF : mètres, Y en haut.
-export const RAYON = 0.30, MARCHE = 0.36, DEBOUT = 1.86, ACCROUPI = 1.25;
+export const RAYON = 0.30, MARCHE = 0.36, DEBOUT = 1.86, ACCROUPI = 1.15;
 
 export class Monde {
   constructor(carte) {

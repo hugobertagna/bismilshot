@@ -118,7 +118,7 @@ class Porteur {
   }
   // coup de couteau : la main gauche quitte l'arme, tranche de gauche à droite, puis revient. r : 0 à 1
   trancher(r, base, lacet, tangage) {
-    const L = this.os.LeftHand; if (!this.lame) { this.lame = couteau(this.amb); if (this.vue) { const w = new THREE.Group(); this.lame.position.set(0, 0, 0); this.lame.quaternion.identity(); w.add(this.lame); w.quaternion.copy(B.prise.Left.q); w.position.copy(B.prise.Left.u); w.scale.setScalar(1 / ECH_LAME); this.lame = w; } L.add(this.lame); if (!this.vue && this.g.userData.omb) this.lame.traverse(o => o.layers.enable(1)); } this.lame.visible = r > .17 && r < .80; if (!(r > 0)) return; // la lame sort et rentre hors du champ this.g.updateMatrixWorld(true);
+    const L = this.os.LeftHand; if (!this.lame) { this.lame = couteau(this.amb); if (this.vue) { const w = new THREE.Group(); this.lame.position.set(0, 0, 0); this.lame.quaternion.identity(); w.add(this.lame); w.quaternion.copy(B.prise.Left.q); w.position.copy(B.prise.Left.u); w.scale.setScalar(1 / ECH_LAME); this.lame = w; } L.add(this.lame); if (!this.vue && this.g.userData.omb) this.lame.traverse(o => o.layers.enable(1)); } this.lame.visible = r > .17 && r < .80; if (!(r > 0)) return; /* la lame sort et rentre hors du champ */ this.g.updateMatrixWorld(true);
     const c = Math.cos(tangage), f = V().set(Math.sin(lacet) * c, Math.sin(tangage), Math.cos(lacet) * c), g = V().crossVectors(HAUT, f).normalize(), h = V().crossVectors(f, g), k = pal(r, 0, .22) * (1 - pal(r, .66, 1)), a = pal(r, .16, .52), m = L.getWorldPosition(V()), q = L.getWorldQuaternion(Q());
     const but = base.clone().addScaledVector(f, .34 + .20 * Math.sin(a * Math.PI)).addScaledVector(g, mix(.34, -.22, a)).addScaledVector(h, mix(.02, -.20, a));
     // lame dans l'axe du regard, tranchant vers la droite
@@ -128,6 +128,9 @@ class Porteur {
   oterArmes() { for (const k in this.sac) { this.sac[k].acc?.forEach(o => o.userData.propre?.dispose()); this.sac[k].mats?.forEach(m => m.dispose()); this.sac[k].ma.stopAllAction(); } this.mats.forEach(m => m.dispose()); }
 }
 export const COUPE = .62; // durée du geste, en secondes
+// modèle d'une arme seule, pour les caisses et les murs
+export function modeleArme(id, amb) { const g = clone(B.armes[id][1].scene), J = []; g.traverse(o => { if (/^chargeur_plein/.test(o.name)) J.push(o); if (o.isMesh) { o.material = peindre(eclairer(habiller(o.material, 'origine'), 'D', amb)); o.layers.enable(1); } }); J.forEach(o => o.removeFromParent()); return g; }
+let gesteSol = null; export const donnerGesteSol = c => { gesteSol = c; };
 export class Corps extends Porteur {
   constructor(scene, couleur, rendu, id) {
     super(false, id); this.scene = scene; scene.add(this.g); (this.sil = rendu.sil).sujets.add(this.g); this.bas = new Couche(this.mix, B.bas); this.haut = new Couche(this.mix, B.haut);
@@ -135,11 +138,15 @@ export class Corps extends Porteur {
     this.ombre = new THREE.Mesh(new THREE.CircleGeometry(.55, 20).rotateX(-Math.PI / 2), Corps.mo ??= Corps.matOmbre()); this.ombre.renderOrder = 1; scene.add(this.ombre); this.tete = V(); this.bassin = V(); this.cou = V(); this.pg = V(); this.pd = V();
   }
   // liseré qui détache les silhouettes du décor (réglable)
-  contour(k) { this.bord = new THREE.Color(this.teinte).multiplyScalar(k); this.amb.uBord.value.copy(this.bord); }
+  // lisibilité : un éclairage neutre, jamais un contour coloré
+  contour(k) { this.bord = new THREE.Color(.95, .97, 1).multiplyScalar(.16 * k); this.amb.uBord.value.copy(this.bord); this.amb.uVis.value = k; }
   static force = .75;
   static matOmbre() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createRadialGradient(32, 32, 2, 32, 32, 31); d.addColorStop(0, 'rgba(0,0,0,.5)'); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); }
   // e : {p, v, lacet, tangage, accroupi, sprint, ausol, vise, recharge, cycle, mort}
+  // à terre : il rampe
+  ramper(e, dt) { if (!this.sol) { this.sol = true; this.rendre3(); this.mix.stopAllAction(); this.bas.n = this.haut.n = null; this.aSol = this.mix.clipAction(gesteSol); this.aSol.reset().play(); this.s.visible = false; } this.aSol.timeScale = Math.min(1.6, Math.hypot(e.v.x, e.v.z) * 1.7); this.capJambes = e.lacet; this.g.position.set(e.p.x, e.p.y, e.p.z); this.g.rotation.y = e.lacet; this.mix.update(dt); this.g.updateMatrixWorld(true); this.os.CameraSocket.getWorldPosition(this.tete); this.os.Hips.getWorldPosition(this.bassin); this.os.Neck.getWorldPosition(this.cou); this.os.LeftFoot.getWorldPosition(this.pg); this.os.RightFoot.getWorldPosition(this.pd); this.ombre.position.set(this.bassin.x, e.p.y + .012, this.bassin.z); this.fl.visible = false; this.amb.uBord.value.copy(this.bord); }
   maj(e, dt) {
+    if (e.z?.terre && !e.mort && gesteSol) { this.ramper(e, dt); return; } if (this.sol) { this.sol = false; this.s.visible = true; if (!e.mort) this.renaitre(e.lacet); }
     const vx = e.v.x, vz = e.v.z, vit = Math.hypot(vx, vz), blanche = this.blanche, poing = !blanche && this.main.A.poing; let cap = e.lacet, sens = 1, bouge = '';
     if (!e.mort) {
       if (vit > .35) { let d = Math.atan2(Math.sin(Math.atan2(vx, vz) - e.lacet), Math.cos(Math.atan2(vx, vz) - e.lacet)); if (Math.abs(d) > 1.75) { d += d > 0 ? -Math.PI : Math.PI; sens = -1; } cap = e.lacet + d; }
@@ -211,6 +218,7 @@ export const CALAGE = {
   ak47_or: { Left: { u: { thumb1: .18, thumb2: .18, thumb3: .15, point3: .12, middle1: .50, middle2: .52, middle3: .40, ring1: .46, ring2: .46, ring3: .46, pink1: .46, pink2: .46, pink3: .46 } } },
   tonnerre: { Left: { u: { thumb2: -.16, thumb3: -.40 } }, Right: { u: { thumb2: -.18, thumb3: -.45 }, d: [-.0015, .005, .004] } },
 };
+export const TAILLE = { silence: 1.2 };
 export class Bras extends Porteur {
   constructor(rendu, id) {
     super(true, id); this.R = rendu; rendu.vue.add(this.g); this.tV = 0; this.fl = rendu.flamme(.26); this.s.add(this.fl); this.tFl = 0; this.recul = 0; this.balx = this.baly = 0; this.bob = 0; this.sp = 0; this.re = 0; this.montre = 0; this.etabli = new Etabli(rendu); this.equiper('nocturne');
@@ -228,9 +236,9 @@ export class Bras extends Porteur {
       this.g.updateMatrixWorld(true); if (CALAGE[e.id] && pr > .001) this.caler(CALAGE[e.id], pr, e.prise ? 0 : pr); if (this.hr > .001 && LEVEE[e.id]) this.lever(LEVEE[e.id], j, vit); if (e.prise && pr > .001) this.priseAvant(e.prise, pr);
     }
     if (!this.blanche && (j.coupe > 0 || this.lame?.visible)) this.trancher(j.coupe > 0 ? 1 - j.coupe / COUPE : 0, V().copy(this.hanche).setY(1.60), 0, 0);
-    this.recul = k(this.recul, 0, 13); this.balx = k(this.balx, j.dl * -.9, 8); this.baly = k(this.baly, j.dt * -.9, 8); const Rz = this.rz ??= { z: 0, vz: 0, x: 0, vx: 0, r: 0, vr: 0, y: 0, vy: 0, c: 0, p: 0 }; for (const n in Rz) if (!Number.isFinite(Rz[n])) Rz[n] = 0; for (const n of ['balx', 'baly', 'sp', 'bob', 'recul', 'hr']) if (!Number.isFinite(this[n])) this[n] = 0; // une valeur invalide ferait disparaître l'arme pour toujours for (let n = 0, h = Math.min(dt, .05) / 3; n < 3; n++) for (const [a, v, K, F] of [['z', 'vz', 420, 24], ['x', 'vx', 330, 20], ['r', 'vr', 260, 15], ['y', 'vy', 300, 19]]) { Rz[v] += (-K * Rz[a] - F * Rz[v]) * h; Rz[a] += Rz[v] * h; }
+    this.recul = k(this.recul, 0, 13); this.balx = k(this.balx, j.dl * -.9, 8); this.baly = k(this.baly, j.dt * -.9, 8); const Rz = this.rz ??= { z: 0, vz: 0, x: 0, vx: 0, r: 0, vr: 0, y: 0, vy: 0, c: 0, p: 0 }; for (const n in Rz) if (!Number.isFinite(Rz[n])) Rz[n] = 0; for (const n of ['balx', 'baly', 'sp', 'bob', 'recul', 'hr']) if (!Number.isFinite(this[n])) this[n] = 0; /* une valeur invalide ferait disparaître l'arme pour toujours */ for (let n = 0, h = Math.min(dt, .05) / 3; n < 3; n++) for (const [a, v, K, F] of [['z', 'vz', 420, 24], ['x', 'vx', 330, 20], ['r', 'vr', 260, 15], ['y', 'vy', 300, 19]]) { Rz[v] += (-K * Rz[a] - F * Rz[v]) * h; Rz[a] += Rz[v] * h; }
     const lat = -(j.v.x * Math.cos(j.lacet) - j.v.z * Math.sin(j.lacet)); Rz.c = k(Rz.c, lat / 6, 6); if (j.ausol && this.air) Rz.vy += Math.min(1.6, .5 + (this.chute || 0) * .16); this.air = !j.ausol; if (this.air) this.chute = Math.max(0, -j.v.y); Rz.p = k(Rz.p, j.ausol ? 0 : Math.max(-1, Math.min(1, j.v.y / 5)), 7); if (j.ausol) this.bob += dt * vit * 2.25; const a = 1 - j.mire * .88, amp = Math.min(1, vit / 4.5) * a, ch = Math.max(j.change > 0 ? doux(1 - Math.abs(j.change / j.dChange * 2 - 1)) : 0, 1.25 * doux(j.occ || 0));
-    this.g.updateMatrixWorld(true); { const P0 = A.poing ? S0.poing : S0.long; v1.set(...A.mire[0]).applyQuaternion(S0.q).add(P0); v2.set(...A.mire[1]).applyQuaternion(S0.q).add(P0); } this.fl.visible = (this.tFl -= dt) > 0; if (this.blanche) this.fl.visible = false; this.g.visible = !j.mort && !(!this.blanche && A.lunette && j.mire > .86); this.peau.forEach(o => { o.visible = !this.vitrine; });
+    const gr = this.vitrine || this.blanche ? 1 : TAILLE[this.main.id] || 1; if (this.s.scale.x !== gr) this.s.scale.setScalar(gr); this.g.updateMatrixWorld(true); { const P0 = A.poing ? S0.poing : S0.long; v1.set(...A.mire[0]).multiplyScalar(gr).applyQuaternion(S0.q).add(P0); v2.set(...A.mire[1]).multiplyScalar(gr).applyQuaternion(S0.q).add(P0); } this.fl.visible = (this.tFl -= dt) > 0; if (this.blanche) this.fl.visible = false; this.g.visible = !j.mort && !(!this.blanche && A.lunette && j.mire > .86); this.peau.forEach(o => { o.visible = !this.vitrine; });
     if (this.vitrine) { // écran des classes : l'arme seule, qui pivote doucement
       this.s.position.copy(A.poing ? S0.poing : S0.long); this.s.quaternion.copy(S0.q); this.g.updateMatrixWorld(true);
       if (e.cu) { e.cu.quaternion.identity(); e.cu.position.copy(e.cu0); } if (e.pg) { e.pg.quaternion.identity(); e.pg.position.set(0, 0, 0); } this.etabli.cadrer(this, dt); this.g.visible = true; return;
@@ -239,7 +247,7 @@ export class Bras extends Porteur {
     this.camR.set(-Rz.x * (1 - .72 * j.mire) - Rz.p * .035 * a + Math.sin(performance.now() / 1300) * .0022 * a + this.sp * (A.poing ? .02 : .03) + this.re * -.36 + ch * .55, Math.PI + this.balx * .4 * a - this.sp * (A.poing ? .10 : .24), this.sp * .16 + (Rz.r * (1 - .5 * j.mire)) + Rz.c * .050 * a + this.balx * .22 * a + Math.sin(this.bob) * .010 * amp); C.quaternion.setFromEuler(this.camR); if (j.mire > .001) { this.mat.lookAt(v1, v2, C.up); q1.setFromRotationMatrix(this.mat); C.quaternion.slerp(q1, j.mire); C.rotateZ(Rz.r * .5 * j.mire); C.rotateX(-Rz.x * .16 * j.mire); } const f = 56 - (56 - (A.champ && this.main.A5?.optique === 'origine' ? A.champ : 42)) * j.mire; if (Math.abs(C.fov - f) > .01) { C.fov = f; C.updateProjectionMatrix(); }
   }
   oter() { this.R.vue.remove(this.g); this.mix.stopAllAction(); this.oterArmes(); this.g.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); this.fl.material.dispose(); }
-  tir() { const A = this.main.A, Rz = this.rz, f = Math.min(3, .55 + A.recul[0] * .55); this.recul = Math.min(2.6, this.recul + f); if (Rz) { Rz.vz += .62 * f + .25; Rz.vx += (.55 + Math.random() * .35) * f; Rz.vr += (Math.random() - .42) * 1.15 * Math.min(1.8, f); } if (!A.son.feutre) { this.tFl = .032; this.fl.material.rotation = Math.random() * 6.3; this.fl.scale.setScalar(.20 + Math.random() * .14); } this.tirArme(); this.fl.getWorldPosition(this.R.eclairVue.position); this.R.eclairVue.intensity = A.son.feutre ? .1 : .8; }
+  tir() { const A = this.main.A, Rz = this.rz, f = Math.min(3, .55 + A.recul[0] * .55); this.recul = Math.min(2.6, this.recul + f); if (Rz) { const pg = A.poing; Rz.vz += pg ? .42 * f + .18 : .74 * f + .30; Rz.vx += (pg ? 1.15 + Math.random() * .4 : .48 + Math.random() * .30) * f; Rz.vr += (Math.random() - .42) * 1.15 * Math.min(1.8, f); } if (!A.son.feutre) { this.tFl = .032; this.fl.material.rotation = Math.random() * 6.3; this.fl.scale.setScalar(.20 + Math.random() * .14); } this.tirArme(); this.fl.getWorldPosition(this.R.eclairVue.position); this.R.eclairVue.intensity = A.son.feutre ? .1 : .8; }
   verrou() { this.tV = DV; }
   recharger() {}
   // arme en main : gestes propres au modèle, taille des mains, et prise sous le canon

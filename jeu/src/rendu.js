@@ -10,6 +10,7 @@ import { commun, eclairer, ambiance, Soleil } from './lumiere.js';
 import { trier } from './matieres.js';
 import { Particules } from './particules.js';
 import { Surfaces } from './surfaces.js';
+import { Poussiere, Lueurs } from './lampe.js';
 
 export { commun, eclairer, ambiance };
 // éclaire un objet mobile à partir de la liste des lampes de la map
@@ -29,6 +30,7 @@ export class Sondes {
     }
     // dehors : part de ciel visible et soleil direct
     if (X) { let vu = 0; for (const [a, b, c] of Sondes.CIEL) if (!this.m.rayon(p.x, p.y, p.z, a, b, c, 60)) vu++; vu /= Sondes.CIEL.length; const k = .12 + .88 * vu; ar = X.ciel[0] * k; ag = X.ciel[1] * k; ab = X.ciel[2] * k; const [sx, sy, sz] = X.soleil, jour = !this.m.rayon(p.x, p.y, p.z, sx, sy, sz, 120); amb.vu = vu; amb.uSv.value += ((jour ? 1 : 0) - amb.uSv.value) * force; amb.uBas.value.lerp(this.a.setRGB(X.lumiere[0] * .10 * vu + ar * .30, X.lumiere[1] * .092 * vu + ag * .29, X.lumiere[2] * .08 * vu + ab * .27), force); if (jour && !X.direct) { const [r, g, b] = X.lumiere; T.pop(); T.unshift({ k: 99, r, g, b, x: sx, y: sy, z: sz }); dr += r; dg += g; db += b; } } else { amb.vu = 0; amb.uSv.value = 0; }
+    if (commun.uNuit.value) { const k = X ? .17 : .30; ar *= k; ag *= k * 1.1; ab *= k * 1.3; amb.uSv.value *= X ? 1 : 0; amb.uBas.value.multiplyScalar(k); if (!X) { dr *= k; dg *= k; db *= k; for (const t of T) { t.r *= k; t.g *= k; t.b *= k; } } }
     const pt = X ? part : 1; ar *= pt; ag *= pt; ab *= pt; const s = Math.max(1, (dr + dg + db) / (X ? 5.2 : 2.6)) / pt; dr /= s; dg /= s; db /= s;
     const gm = (dr * .3 + dg * .5 + db * .2) * .5; amb.uAmb.value.lerp(this.a.setRGB(ar + (dr * .5 + gm) * .34, ag + (dg * .5 + gm) * .34, ab + (db * .5 + gm) * .34), force);
     if (!X) amb.uBas.value.copy(amb.uAmb.value).multiplyScalar(.42); for (let i = 0; i < 3; i++) { const t = T[i], q = 1.55 / s; const m = (t.r * .3 + t.g * .5 + t.b * .2) * .42; amb.uLc.value[i].lerp(this.c.setRGB((t.r * .58 + m) * q, (t.g * .58 + m) * q, (t.b * .58 + m) * q), force); amb.uLd.value[i].lerp(this.v.set(t.x, t.y, t.z), force).normalize(); }
@@ -46,7 +48,7 @@ export class Rendu {
     this.comp.addPass(this.contact = new Contact(this.cam)); const b = this.passeVue = new RenderPass(this.vue, this.camVue); b.clear = false; b.clearDepth = true; this.comp.addPass(b);
     this.halo = new UnrealBloomPass(new THREE.Vector2(256, 256), .17, .42, 1.1); this.comp.addPass(this.halo); this.comp.addPass(new OutputPass()); this.comp.addPass(this.fini = new Camera());
     this.eclair = new THREE.PointLight(0xffc070, 0, 11, 1.6); this.scene.add(this.eclair); this.eclairVue = new THREE.PointLight(0xffb060, 0, 2, 1.5); this.vue.add(this.eclairVue);
-    this.echelle = 1; this.anim = {}; this.effets(); this.part = new Particules(this.scene); addEventListener('resize', () => this.taille()); this.taille();
+    this.echelle = 1; this.anim = {}; this.effets(); this.part = new Particules(this.scene); this.pous = new Poussiere(this.scene); this.lueurs = new Lueurs(this.scene); addEventListener('resize', () => this.taille()); this.taille();
   }
   taille() {
     const w = innerWidth || 1280, h = innerHeight || 720, k = Math.min(devicePixelRatio || 1, 1.5) * this.echelle; this.r.setPixelRatio(k); this.r.setSize(w, h, false); this.comp.setPixelRatio(k); this.comp.setSize(w, h);
@@ -54,6 +56,13 @@ export class Rendu {
   }
   // retire la map en place avant d'en charger une autre
   oterCarte() { if (!this.map) return; this.scene.remove(this.map); const vu = new Set(); this.map.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (vu.has(o.material)) return; vu.add(o.material); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); }); commun.uLM.value?.dispose(); this.part.vider(); this.env?.dispose(); for (const l of this.lasers || []) this.scene.remove(l.g, l.s); for (const s of this.fumee || []) this.scene.remove(s); this.lasers = this.fumee = null; if (this.voute) { this.scene.remove(this.voute); this.voute.geometry.dispose(); this.voute.material.dispose(); this.voute = null; } this.taches.count = this.nTache = 0; this.anim = {}; this.boule = this.map = null; this.trous.count = this.nTrou = 0; }
+  // jour ou nuit : mêmes maps, mais la lune à la place du soleil et les lumières de la salle coupées
+  nuitTombe(oui) {
+    const X = this.dehors, C = commun, noc = !!X?.nocturne; if (noc) oui = false; this.estNuit = !!oui || noc; C.uNuit.value = oui ? 1 : 0; const u = this.fini.q.material.uniforms; u.uNu.value = this.estNuit ? 1 : 0; if (X?.direct) { const k = oui ? [.105, .140, .205] : X.lumiere; C.uSl.value.set(...k); }
+    this.jourK = noc ? 2.1 : X ? X.expo ?? .86 : 1; if (oui) this.jourK = X ? 1.12 : 1.6; if (this.voute) { const v = this.voute.material.uniforms; for (const n of ['uK', 'uS', 'uB', 'uZ', 'uH']) if (v[n]) { const w = v[n]; w.jour ??= w.value.clone ? w.value.clone() : w.value; if (w.value.clone) { w.value.copy(w.jour); if (oui) w.value.multiplyScalar(n === 'uB' ? .060 : .038); } else w.value = oui ? w.jour * .045 : w.jour; } }
+    if (!this.enStudio && this.scene.fog) { this.scene.fog.color.setHex(this.dehors ? this.dehors.brume : 0x070e12); if (oui) this.scene.fog.color.multiplyScalar(X ? .060 : .8); }
+    C.uCour.value.y = this.cour && !oui ? .62 : 0; C.uFete.value = oui || X || this.enStudio ? 0 : 1; this.contact.nuit(oui, X); this.halo.threshold = this.estNuit ? 1.0 : X ? 2.5 : 1.1;
+  }
   // fond neutre du menu : un sol sombre, rien d'autre
   studio(oui) {
     if (!oui && this.decor?.commandant) this.decor.commandant.visible = false;
@@ -67,6 +76,10 @@ export class Rendu {
     const deja = new Map(), A = this.anim, an = this.r.capabilities.getMaxAnisotropy();
     gltf.scene.traverse(o => {
       if (!o.isMesh) return; const pn = (o.parent?.name || '') + '|' + o.name, m = o.material, base = m.name.split('.')[0]; o.matrixAutoUpdate = false; o.updateMatrix();
+      // surfaces posées pile sur une autre : on les avance d'un rien pour qu'elles ne scintillent pas
+      if (/^(affiche_|ecran_|larme|led_dalle|suie|sang|voyant_|v_noir|peinture_noir|peinture_jaune|joint_noir|inox|caoutchouc|tissu_petrole|alu$|noir_fond|scan_.*trim)/.test(m.name)) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1.2, polygonOffsetUnits: -3 }); else if (/^bois_(blanc|bleu|vert|brun)/.test(m.name)) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -.05, polygonOffsetUnits: -2 });
+      // les lettres restent toujours devant leur panneau
+      if (/^(etiq_|laiton_use|bronze|papier)/.test(m.name)) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2.4, polygonOffsetUnits: -6 });
       const genre = /faisceaux/.test(pn) ? 'F' : /boule/.test(pn) ? 'B' : o.geometry.attributes.color ? 'V' : o.geometry.attributes.uv1 ? 'L' : 'B';
       if (genre === 'F') { o.material = new THREE.MeshBasicMaterial({ color: m.emissive, transparent: true, opacity: .05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); (A[base] ??= []).push(o.material); o.renderOrder = 5; o.name = 'faisceau'; return; }
       if (genre === 'B' && !/boule/.test(pn)) { o.visible = false; return; } if (genre === 'B') { this.boule = o; o.matrixAutoUpdate = true; const a = ambiance(); a.uAmb.value.setRGB(.9, .9, .9); eclairer(m, 'D', a); m.envMapIntensity = 2.5; return; }
@@ -84,9 +97,9 @@ export class Rendu {
     for (const L of G.values()) { const n = L.reduce((s, o) => s + (o.geometry.index?.count || 0), 0) / 3; if (L.length < 2 || L.some(o => !o.geometry.index)) continue; const Q = new Map(); for (const o of L) { const k = n < 5000 ? 0 : quartier(o); (Q.get(k) || Q.set(k, []).get(k)).push(o); } const lots = [...Q.values()]; for (const l of lots) { if (l.length < 2) continue; const g = mergeGeometries(l.map(o => o.geometry.clone().applyMatrix4(o.matrixWorld)), false); if (!g) continue; const m = new THREE.Mesh(g, l[0].material); m.name = 'lot'; m.layers.mask = l[0].layers.mask; m.renderOrder = l[0].renderOrder; m.matrixAutoUpdate = false; g.computeBoundingSphere(); for (const o of l) { o.removeFromParent(); o.geometry.dispose(); } sc.add(m); } }
   }
   animer(t, pulse, temps) {
-    commun.uT.value = t; if (this.boule) this.boule.rotation.y = t * .5; const A = this.anim, on = (n, v) => A[n]?.forEach(m => { m.emissiveIntensity = m.userData.e * v; });
+    commun.uT.value = t; commun.uCour.value.w = this.cam.position.x < commun.uCour.value.x ? 1 : 0; if (this.boule) this.boule.rotation.y = t * .5; const A = this.anim, nu = this.estNuit ? .10 : 1, on = (n, v) => A[n]?.forEach(m => { m.emissiveIntensity = m.userData.e * v * nu; });
     ['dalle_1', 'dalle_2', 'dalle_3', 'dalle_4', 'dalle_5'].forEach((n, i) => on(n, (i > 2 ? .34 : .16) + ((temps + i) % 4 === 0 ? .75 : .2) * pulse)); on('ecran_led', .65 + .5 * pulse); on('neon_v', .7 + .5 * pulse);
-    ['faisceau_t', 'faisceau_c', 'faisceau_v'].forEach((n, i) => A[n]?.forEach(m => { m.opacity = .018 + ((temps >> 1) % 3 === i ? .060 : .022) * (.45 + .55 * pulse); }));
+    ['faisceau_t', 'faisceau_c', 'faisceau_v'].forEach((n, i) => A[n]?.forEach(m => { m.opacity = this.estNuit ? 0 : .018 + ((temps >> 1) % 3 === i ? .060 : .022) * (.45 + .55 * pulse); }));
   }
   effets() {
     // impacts
@@ -110,6 +123,8 @@ export class Rendu {
     this.lasers = L.map(([x, z, c], i) => { const g = new THREE.Group(), a = new THREE.Mesh(geo, mt(c, 3.2, .85)), b = new THREE.Mesh(hal, mt(c, .8, .10)), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, color: new THREE.Color(c).multiplyScalar(2.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(.28); g.position.set(x, 5.15, z); g.add(a, b); a.frustumCulled = b.frustumCulled = false; this.scene.add(g, s); return { g, a, b, s, i, x, z }; });
     this.fumee = Array.from({ length: 16 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: Rendu.nuage(), color: [0x4fa9a4, 0x8a5a4a, 0x6b5a8c][i % 3], transparent: true, opacity: .07, depthWrite: false })); s.userData = { x: -8 + (i * 5.3) % 16, z: -7.6 + (i % 4) * .9, p: i * 1.7 }; s.scale.setScalar(3 + i % 3); this.scene.add(s); return s; });
   }
+  // map d'intérieur avec une cour : un ciel couvert au-dessus, sans soleil direct
+  poserCour(c) { this.cour = c || null; commun.uCour.value.set(c ? c.x_max : -999, 0, 0, 0); if (c && !this.voute) this.ciel({ zenith: [.36, .43, .52], horizon: [.72, .76, .80], lumiere: [.30, .29, .27], soleil: [-.5, .6, .3] }); }
   // voûte du ciel : dégradé de fin de journée, halo du soleil, nuages calculés
   ciel(X) {
     if (X.ciel_tex) return this.cielPhoto(X);
@@ -143,12 +158,12 @@ void main() { vec3 d = normalize( vD ); float v = acos( clamp( d.y, -1.0, 1.0 ) 
   imageCachee() {
     const vus = []; this.scene.traverse(o => { if (o.isMesh && o.frustumCulled) { vus.push(o); o.frustumCulled = false; } }); this.dessiner(); vus.forEach(o => { o.frustumCulled = true; }); const g = this.r.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
   }
-  adapter(l, dt) { const k = Math.max(.72, Math.min(1.42, Math.pow(.62 / Math.max(.05, l), .30))); this.expo += (k - this.expo) * Math.min(1, dt * (k > this.expo ? .9 : 2.2)); this.r.toneMappingExposure = 1.7 * this.lumi * this.expo * (this.enStudio ? 1 : this.jourK ?? 1); }
+  adapter(l, dt) { const k = this.estNuit ? .92 : Math.max(.72, Math.min(1.42, Math.pow(.62 / Math.max(.05, l), .30))); this.expo += (k - this.expo) * Math.min(1, dt * (k > this.expo ? .9 : 2.2)); this.r.toneMappingExposure = 1.7 * this.lumi * this.expo * (this.enStudio ? 1 : this.jourK ?? 1); }
   static point() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, '#fff'); d.addColorStop(.2, 'rgba(255,255,255,.5)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
   static nuage() { if (Rendu.nu) return Rendu.nu; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 46; i++) { const a = Math.random() * 6.3, q = Math.random() * 34, x = 64 + Math.cos(a) * q, y = 64 + Math.sin(a) * q, r = 12 + Math.random() * 18, d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, 'rgba(255,255,255,.12)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 128, 128); } return Rendu.nu = new THREE.CanvasTexture(c); }
   animerSpectacle(t, pulse, temps, force = 1) {
-    if (!this.lasers || this.enStudio) return; const phase = temps >> 3;
-    for (const l of this.lasers) { const on = force > 0 && (l.i + phase) % 4 !== 0, a = t * (.35 + (l.i % 3) * .12) + l.i * 1.9, v = this._v.set(Math.sin(a) * .95 - l.x * .05, -.62 - .3 * Math.sin(a * 1.31 + l.i), Math.cos(a * .8) * .8 + (l.z < 0 ? .45 : -.3)).normalize(), p = l.g.position, h = this.monde.rayon(p.x, p.y, p.z, v.x, v.y, v.z, 26), d = h ? h.t : 26; l.g.visible = l.s.visible = on; if (!on) continue; l.g.scale.set(1, 1, d); l.s.position.copy(p).addScaledVector(v, d - .03); l.g.lookAt(l.s.position); l.a.material.opacity = (.5 + .5 * pulse) * (.35 + .65 * force); l.b.material.opacity = (.05 + .09 * pulse) * force; }
+    if (!this.lasers || this.enStudio) return; if (this.estNuit) { for (const l of this.lasers) l.g.visible = l.s.visible = false; pulse = 0; } const phase = temps >> 3;
+    for (const l of this.lasers) { const on = !this.estNuit && force > 0 && (l.i + phase) % 4 !== 0, a = t * (.35 + (l.i % 3) * .12) + l.i * 1.9, v = this._v.set(Math.sin(a) * .95 - l.x * .05, -.62 - .3 * Math.sin(a * 1.31 + l.i), Math.cos(a * .8) * .8 + (l.z < 0 ? .45 : -.3)).normalize(), p = l.g.position, h = this.monde.rayon(p.x, p.y, p.z, v.x, v.y, v.z, 26), d = h ? h.t : 26; l.g.visible = l.s.visible = on; if (!on) continue; l.g.scale.set(1, 1, d); l.s.position.copy(p).addScaledVector(v, d - .03); l.g.lookAt(l.s.position); l.a.material.opacity = (.5 + .5 * pulse) * (.35 + .65 * force); l.b.material.opacity = (.05 + .09 * pulse) * force; }
     for (const s of this.fumee) { const u = s.userData; s.position.set(u.x + Math.sin(t * .11 + u.p) * 1.4, .75 + Math.sin(t * .17 + u.p * 2) * .3, u.z + Math.cos(t * .13 + u.p) * .6); s.material.rotation = u.p + t * .03; s.material.opacity = .05 + .03 * pulse; }
   }
   // point du laser du joueur sur le décor
@@ -170,7 +185,7 @@ void main() { vec3 d = normalize( vD ); float v = acos( clamp( d.y, -1.0, 1.0 ) 
   }
   tracante(a, b) { if (this.bloque) return; const m = this.tr[this.iT++ % 24], u = m.userData; (u.a ??= new THREE.Vector3()).copy(a); (u.b ??= new THREE.Vector3()).copy(b); u.l = a.distanceTo(b); u.x = 0; u.t = 1; m.lookAt(b); m.visible = false; m.position.copy(a); m.lookAt(b); }
   maj(dt) {
-    this.part.maj(dt, this.cam, this.dehors);
+    this.part.maj(dt, this.cam, this.dehors); this.pous.maj(dt, this.cam, this);
     for (let i = 0; i < this.nE; i++) { const e = this.eV[i]; if (e.t <= 0) continue; e.t -= dt; if (e.t <= 0) { this.eP[i * 3 + 1] = -99; continue; } e.v.y -= 9 * dt; this.eP[i * 3] += e.v.x * dt; this.eP[i * 3 + 1] += e.v.y * dt; this.eP[i * 3 + 2] += e.v.z * dt; const k = e.t / e.d; this.eC[i * 3] = e.c.r * k; this.eC[i * 3 + 1] = e.c.g * k; this.eC[i * 3 + 2] = e.c.b * k; }
     for (let i = 0; i < this.nS; i++) { const e = this.sV[i]; if (e.t <= 0) continue; e.t -= dt; if (e.t <= 0) { this.sP[i * 3 + 1] = -99; continue; } e.v.y -= 11 * dt; this.sP[i * 3] += e.v.x * dt; this.sP[i * 3 + 1] += e.v.y * dt; this.sP[i * 3 + 2] += e.v.z * dt; } this.gouttes.geometry.attributes.position.needsUpdate = true;
     this.et.geometry.attributes.position.needsUpdate = this.et.geometry.attributes.color.needsUpdate = true; for (const m of this.tr) if (m.userData.t > 0) { const u = m.userData, L = Math.min(7, u.l * .5); u.x += dt * 420; const d = Math.min(u.l, u.x), q = Math.max(0, d - L); if (u.x - L > u.l) { u.t = 0; m.visible = false; continue; } m.visible = true; m.position.copy(u.a).lerp(u.b, (d + q) / 2 / u.l); m.scale.set(1, 1, Math.max(.01, d - q)); m.material.opacity = .75; }

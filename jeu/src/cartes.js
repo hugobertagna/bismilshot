@@ -10,4 +10,10 @@ export const CARTES = {
 };
 // stand de tir : une map à part, jamais proposée au vote ni en match privé
 Object.defineProperty(CARTES, 'stand', { enumerable: false, value: { soleil: true, nom: 'Stand de tir', texte: 'Six couloirs jusqu’à 40 m, cibles mobiles et parcours chronométré.', max: 1, vues: ['apercu'], zones: {}, secteurs: [], chaude: [] } });
+// Quai 13 : la map du mode zombie, réservée à ce mode
+Object.defineProperty(CARTES, 'quai_13', { enumerable: false, value: { soleil: true, zombie: true, nom: 'Quai 13', texte: 'Chantier naval abandonné de Sainte-Brume, la nuit. 120 × 80 m.', max: 5, vues: ['apercu', 'vue2', 'vue3', 'vue4'], zones: {}, secteurs: [], chaude: [] } });
+// chaque map existe en deux versions, choisies par leur nom : « Sainte-Brume jour » et « Sainte-Brume nuit »
+export const nomMap = (id, nuit) => (id === 'quai_13' || id === 'stand' ? CARTES[id].nom : `${CARTES[id].nom} ${nuit ? 'nuit' : 'jour'}`);
+export const vueMap = (id, nuit, i = 0) => (nuit && id !== 'quai_13' ? ['nuit', 'nuit2'][i % 2] : CARTES[id].vues[i % CARTES[id].vues.length]);
+export const VERSIONS = Object.keys(CARTES).flatMap(k => [k, k + ':nuit']);
 export const dossier = id => `./assets/maps/${CARTES[id].dossier || id}/`;

@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { habit } from './matieres.js';
 export const PORTEE = 8;
 const vide = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); vide.needsUpdate = true;
-export const commun = { uT: { value: 0 }, uBoule: { value: new THREE.Vector3(0, 4.22, 0) }, uLM: { value: null }, uLS: { value: vide }, uFete: { value: 1 }, uSd: { value: new THREE.Vector3(0, 1, 0) }, uSl: { value: new THREE.Vector3() }, uSs: { value: null }, uSm: { value: null }, uSsM: { value: new THREE.Matrix4() }, uSmM: { value: new THREE.Matrix4() }, uSc: { value: new THREE.Vector4(0, 0, 0, 0) }, uPluie: { value: 0 }, uOnde: { value: new THREE.Vector4(0, 0, 0, 0) } };
+export const commun = { uT: { value: 0 }, uBoule: { value: new THREE.Vector3(0, 4.22, 0) }, uLM: { value: null }, uLS: { value: vide }, uFete: { value: 1 }, uSd: { value: new THREE.Vector3(0, 1, 0) }, uSl: { value: new THREE.Vector3() }, uSs: { value: null }, uSm: { value: null }, uSsM: { value: new THREE.Matrix4() }, uSmM: { value: new THREE.Matrix4() }, uSc: { value: new THREE.Vector4(0, 0, 0, 0) }, uPluie: { value: 0 }, uOnde: { value: new THREE.Vector4(0, 0, 0, 0) }, uLp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLpD: { value: new THREE.Vector3(0, 0, 1) }, uLpH: { value: new THREE.Vector4(0, 0, 0, 0) }, uNuit: { value: 0 }, uCour: { value: new THREE.Vector4(-999, 0, 0, 0) } };
+// faisceau de la lampe : centre très vif, couronne douce, bord net
+export const FAISCEAU = `uniform vec4 uLp, uLpH; uniform vec3 uLpD; uniform float uNuit; uniform vec4 uCour;
+float faisceau( float c ) { return 0.034 * smoothstep( 0.76, 0.93, c ) + 0.16 * smoothstep( 0.915, 0.950, c ) + 0.22 * smoothstep( 0.945, 0.985, c ) + 0.42 * smoothstep( 0.975, 0.9995, c ); }`;
 // ombre du soleil : carte fixe (décor) et carte mobile (persos), bords doux
 export const OMBRE = `uniform sampler2DShadow uSs, uSm; uniform mat4 uSsM, uSmM; uniform vec4 uSc; uniform vec3 uSd, uSl;
 float bruitP( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
@@ -19,8 +22,9 @@ export function eclairer(m, genre, amb, opt = {}) {
 if ( uOnde.x > 0.0 ) { vec3 w = vPm; vec2 e = w.xz - uOnde.yz; float d = length( e ), k = clamp( ( uOnde.x - d ) / 26.0, 0.0, 1.0 ) * smoothstep( 0.25, 2.2, w.y ); if ( k > 0.0 ) { float h = fract( sin( dot( floor( w / 2.4 ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 ), h2 = fract( h * 57.3 ); w.xz += e / max( d, 1.0 ) * k * ( 7.0 + 26.0 * h ); w.y = mix( w.y, w.y * 0.12, k * k ) + 64.0 * h2 * k * ( 1.0 - k ); } vPm = w; mvPosition = viewMatrix * vec4( w, 1.0 ); gl_Position = projectionMatrix * mvPosition; }` : ''}`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vPm; uniform float uT, uFete; uniform vec3 uBoule; ${OMBRE}
+${FAISCEAU}
 ${genre === 'L' ? 'uniform sampler2D uLM, uLS; varying vec2 vLm;' : ''}
-${genre === 'D' ? 'uniform vec3 uAmb, uBas, uBord, uLd[ 3 ], uLc[ 3 ]; uniform float uCoup, uSv, uVm;' : 'uniform sampler2D uOmb; uniform mat4 uOmbM; uniform float uOmbF; uniform vec4 uOnde;'}
+${genre === 'D' ? 'uniform float uVis; uniform vec3 uAmb, uBas, uBord, uLd[ 3 ], uLc[ 3 ]; uniform float uCoup, uSv, uVm;' : 'uniform sampler2D uOmb; uniform mat4 uOmbM; uniform float uOmbF; uniform vec4 uOnde;'}
 ${H ? `uniform sampler2D uPc, uPn, uPb; uniform vec3 uPt, uPm; uniform float uPl; uniform vec4 uPq, uPs; ${uv ? 'varying vec2 vPu;' : ''}` : ''}
 vec3 eclats( vec3 p, vec3 n ) {
   if ( uFete <= 0.0 || abs( p.x ) > 11.0 || p.z > 12.0 || p.z < -12.0 || p.y > 6.6 ) return vec3( 0.0 );
@@ -65,11 +69,21 @@ vec3 Nm = inverseTransformDirection( normal, viewMatrix ), Nb = inverseTransform
 ${genre === 'L' ? `vec3 cuit = texture2D( uLM, vLm ).rgb; cuit *= cuit * ${PORTEE.toFixed(1)}; float jour = texture2D( uLS, vLm ).r;` : genre === 'V' ? `vec3 cuit = vColor.rgb * vColor.rgb * ${PORTEE.toFixed(1)}; float jour = vColor.a;` : `vec3 cuit = mix( uBas, uAmb, 0.5 + 0.5 * Nm.y ) * ( 1.0 + 0.95 * uVm ); float jour = uSv;
 for ( int i = 0; i < 3; i ++ ) { directLight.direction = normalize( ( viewMatrix * vec4( uLd[ i ], 0.0 ) ).xyz ); directLight.color = uLc[ i ] * PI; directLight.visible = true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }`}
 ${carte ? `{ vec3 Lc = normalize( vec3( 0.32, 0.78, 0.38 ) + Nb * 0.35 ); cuit *= clamp( 1.0 + 0.95 * ( dot( Nm, Lc ) - dot( Nb, Lc ) ), 0.35, 1.7 ); }` : ''}
+// cour à ciel ouvert, en version jour : lumière douce d'un ciel couvert, plus faible au pied des murs
+if ( uCour.y > 0.0 ) { float dC = ${genre === 'D' ? 'mix( step( vPm.x, uCour.x ), uCour.w, step( 0.5, uVm ) )' : 'step( vPm.x, uCour.x )'}, mC = min( min( uCour.x - vPm.x, vPm.x + 34.0 ), min( vPm.z + 15.0, 12.0 - vPm.z ) ), oC = mix( 0.52, 1.0, clamp( max( mC * 0.22, vPm.y / 7.0 ), 0.0, 1.0 ) ); cuit = mix( cuit, cuit * 0.6 + uCour.y * oC * vec3( 0.86, 0.95, 1.06 ) * ( Nm.y > 0.0 ? 0.50 + 0.50 * Nm.y : 0.50 + 0.36 * Nm.y ), dC ); }
 // soleil direct
 if ( uSl.r > 0.0 ) { float nl = dot( Nb, uSd ), sv = jour; ${feuille ? 'nl = abs( nl );' : ''}
   if ( nl > 0.0 ) { float loin = ${dy ? '1.0' : 'max( abs( vPm.x - uSc.x ), abs( vPm.z - uSc.y ) ) / uSc.z'}; if ( loin < 1.0 ) { float h = bruitP( gl_FragCoord.xy ) * 6.2832; vec3 p = vPm + Nb * ( 0.025 + 0.05 * ( 1.0 - nl ) ); float a = tamis( uSs, uSsM, p, 0.0016, ${genre === 'D' ? '0.0009' : '0.0006'}, h ); if ( a > 0.0 && uSc.w > 0.0${genre === 'D' ? ' && uVm < 0.5' : ''} ) a = min( a, tamis( uSm, uSmM, p${genre === 'D' ? ' + Nb * 0.02' : ''}, 0.0014, 0.0008, h ) ); sv = mix( a, jour, smoothstep( 0.84, 1.0, loin ) ); }
     if ( sv > 0.0 ) { directLight.direction = normalize( ( viewMatrix * vec4( uSd, 0.0 ) ).xyz ); directLight.color = uSl * PI * sv; directLight.visible = true; ${feuille ? 'reflectedLight.directDiffuse += uSl * sv * diffuseColor.rgb * vec3( 1.0, 1.25, 0.35 ) * 0.45;' : ''} RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); } } }
 ${genre === 'D' ? '' : `if ( uOmbF > 0.0 ) { vec4 qo = uOmbM * vec4( vPm, 1.0 ); vec2 uo = qo.xy * 0.5 + 0.5; float so = 0.0, ho = bruitP( gl_FragCoord.xy ) * 6.2832; for ( int i = 0; i < 8; i ++ ) { float wo = float( i ) * 2.4 + ho, ro = sqrt( ( float( i ) + 0.5 ) / 8.0 ) * 0.0046; float yo = textureLod( uOmb, uo + vec2( cos( wo ), sin( wo ) ) * ro, 0.0 ).r - 10.0 - vPm.y; so += step( 0.04, yo ) * smoothstep( 2.5, 0.4, yo ); } cuit *= 1.0 - ( uSl.r > 0.0 ? 0.5 : 0.72 ) * so / 8.0 * smoothstep( 0.1, 0.8, Nb.y ) * uOmbF; }`}
+// nuit : il ne reste que les lampes chaudes de la map et un fond de lune
+if ( uNuit > 0.0 ) { ${genre === 'D' ? '' : 'float hC = max( cuit.r, 0.001 ), chaud = clamp( ( cuit.r - cuit.b ) / hC * 1.5 - 0.42, 0.0, 1.0 ); cuit = mix( cuit, cuit * mix( vec3( 0.170, 0.198, 0.250 ), vec3( 0.62, 0.48, 0.34 ), chaud * ( 1.0 - 0.75 * jour ) ), uNuit );'} }
+if ( uLp.w > 0.0 ) {
+  vec3 vL = uLp.xyz - vPm; float dL = length( vL ); vL /= dL;
+  ${genre === 'D' ? 'if ( uVm < 0.5 ) ' : ''}{ float eL = uLp.w * faisceau( dot( -vL, uLpD ) ) / ( 1.0 + dL * dL * 0.030 ); if ( eL > 0.002 ) { directLight.direction = normalize( ( viewMatrix * vec4( vL, 0.0 ) ).xyz ); directLight.color = vec3( 1.0, 0.965, 0.90 ) * eL * PI; directLight.visible = true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); } }
+  // rebond : la tache de lumière éclaire à son tour ce qui l'entoure
+  ${genre === 'D' ? 'cuit += vec3( 1.0, 0.95, 0.87 ) * uLpH.w * mix( 1.0, 0.55, uVm ) / ( 1.0 + ( uVm > 0.5 ? dot( uLpH.xyz - uLp.xyz, uLpH.xyz - uLp.xyz ) : dot( uLpH.xyz - vPm, uLpH.xyz - vPm ) ) * 0.35 );' : 'vec3 vH = uLpH.xyz - vPm; float qH = dot( vH, vH ); cuit += vec3( 1.0, 0.95, 0.87 ) * uLpH.w * ( 0.35 + 0.65 * max( dot( Nm, vH / sqrt( qH + 0.01 ) ), 0.0 ) ) / ( 1.0 + qH * 0.35 );'}
+}
 cuit += eclats( vPm, Nm );
 irradiance += cuit * PI;
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
@@ -77,17 +91,19 @@ irradiance += cuit * PI;
 #endif`);
     // armes et persos : éclats bornés et moins colorés, l'acier ne devient ni violet ni blanc
     if (genre === 'D') f = f.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 e = reflectedLight.directSpecular; float l = dot( e, vec3( 0.3, 0.59, 0.11 ) ); e = mix( vec3( l ), e, 0.5 ); reflectedLight.directSpecular = e / ( 1.0 + l * mix( 0.45, 0.9, uVm ) ); }');
+    if (carte) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ( uNuit > 0.0 ) { float hE = max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ), bE = min( totalEmissiveRadiance.r, min( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ); totalEmissiveRadiance *= mix( 0.07, 0.55, smoothstep( 0.22, 0.62, ( hE - bE ) / max( hE, 0.001 ) ) ); }');
     if (genre === 'V') f = f.replace('#include <color_fragment>', '');
-    if (genre === 'D') f = f.replace('#include <opaque_fragment>', `outgoingLight += uBord * mix( 0.10, 1.0, smoothstep( 2.5, 15.0, length( vViewPosition ) ) ) * pow( 1.0 - saturate( dot( nonPerturbedNormal, normalize( vViewPosition ) ) ), 3.4 ) + vec3( 0.9, 0.25, 0.12 ) * uCoup;\n#include <opaque_fragment>`);
+    if (genre === 'D') f = f.replace('#include <opaque_fragment>', `if ( uVis > 0.0 ) { float dV = length( vViewPosition ), kV = mix( 0.35, 1.0, smoothstep( 4.0, 26.0, dV ) ) * uVis; vec3 teV = max( diffuseColor.rgb, vec3( 0.13, 0.13, 0.125 ) ); outgoingLight += teV * kV * mix( 0.30, 0.16, uNuit ) * ( 0.62 + 0.38 * saturate( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).y * nonPerturbedNormal.y * 0.5 + 0.5 ) ); }
+outgoingLight += uBord * mix( 0.10, 1.0, smoothstep( 2.5, 15.0, length( vViewPosition ) ) ) * pow( 1.0 - saturate( dot( nonPerturbedNormal, normalize( vViewPosition ) ) ), 3.4 ) + vec3( 0.9, 0.25, 0.12 ) * uCoup;\n#include <opaque_fragment>`);
     if (carte) f = f.replace('#include <opaque_fragment>', `if ( uOnde.x > 0.0 ) { float kO = smoothstep( 0.0, 12.0, uOnde.x - distance( vPm.xz, uOnde.yz ) ), bO = 0.5 + 0.5 * sin( vPm.x * 1.9 + 2.3 * sin( vPm.z * 1.3 + vPm.y * 2.1 ) ) * sin( vPm.z * 2.7 + 1.9 * sin( vPm.x * 1.1 - vPm.y * 1.7 ) ) * cos( vPm.y * 3.1 + 1.4 * sin( vPm.x * 4.3 + vPm.z * 3.7 ) ); outgoingLight = mix( outgoingLight, outgoingLight * 0.10 + vec3( 0.012, 0.010, 0.009 ) + vec3( 3.4, 0.80, 0.12 ) * pow( bO, 7.0 ) * uOnde.w, kO ); }\n#include <opaque_fragment>`);
     // alpha des surfaces pleines : ce qu'elles reflètent (1 = lisse et mouillé, 0 = mat)
     if (!m.transparent) f = f.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${mat || genre === 'D' ? '0.0' : 'clamp( 1.22 - roughnessFactor * 1.55, 0.0, 1.0 )'};`);
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => ['on11', ecaille, unie, genre, /_(corps|bras)$/.test(m.name) ? 1 : 0, mat, feuille, eau, dy ? 1 : 0, H ? [H.uv, H.anti, H.flaque > 0, !!H.garde, /^ph_/.test(m.name)].join('') : ''].join('-'); m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => ['on13', ecaille, unie, genre, /_(corps|bras)$/.test(m.name) ? 1 : 0, mat, feuille, eau, dy ? 1 : 0, H ? [H.uv, H.anti, H.flaque > 0, !!H.garde, /^ph_/.test(m.name)].join('') : ''].join('-'); m.needsUpdate = true; return m;
 }
 let tis; const trame = () => tis ??= (() => { const t = new THREE.TextureLoader().load('./assets/matieres/fabric_pattern_07_n.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
-export const ambiance = vue => ({ uAmb: { value: new THREE.Color(.1, .1, .1) }, uBas: { value: new THREE.Color(.03, .03, .03) }, uSv: { value: 0 }, uVm: { value: vue ? 1 : 0 }, uLd: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)) }, uLc: { value: [0, 1, 2].map(() => new THREE.Color(0, 0, 0)) }, uBord: { value: new THREE.Color(0, 0, 0) }, uCoup: { value: 0 } });
+export const ambiance = vue => ({ uAmb: { value: new THREE.Color(.1, .1, .1) }, uBas: { value: new THREE.Color(.03, .03, .03) }, uSv: { value: 0 }, uVm: { value: vue ? 1 : 0 }, uLd: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)) }, uLc: { value: [0, 1, 2].map(() => new THREE.Color(0, 0, 0)) }, uBord: { value: new THREE.Color(0, 0, 0) }, uVis: { value: 0 }, uCoup: { value: 0 } });
 
 // ---------------------------------------------------------------- soleil
 // deux cartes d'ombre vues du soleil : le décor (redessiné quand on avance) et les persos (à chaque image)

@@ -16,8 +16,8 @@ export class Particules {
     this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, vertexShader: 'attribute vec4 iA, iB; attribute vec2 iK; varying vec2 vU; varying vec4 vC; void main() { float c = cos( iK.x ), s = sin( iK.x ); vec4 p = viewMatrix * vec4( iA.xyz, 1.0 ); p.xy += mat2( c, s, -s, c ) * position.xy * iA.w; vU = uv * 0.5 + vec2( mod( iK.y, 2.0 ), floor( iK.y * 0.5 ) ) * 0.5; vC = iB; vC.a *= smoothstep( 0.05, 0.5, -p.z ); gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform sampler2D tN; uniform vec3 uL; varying vec2 vU; varying vec4 vC; void main() { vec4 t = texture2D( tN, vU ); gl_FragColor = vec4( t.rgb * vC.rgb * uL, t.a * vC.a ); }' })); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
     this.p = Array.from({ length: N }, () => ({ t: 0, d: 1, v: V(), x: V(), a: 0, w: 0, t0: .1, t1: .5, c: [1, 1, 1], o: 0, f: 0, fr: 1, g: 0 })); this.i = 0;
     // éclats : petits morceaux solides qui rebondissent. Douilles : cylindres de laiton.
-    const ec = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshLambertMaterial({ color: 0xffffff }), 90); const dg = new THREE.CylinderGeometry(.0052, .0056, .034, 8, 1), dm = new THREE.MeshStandardMaterial({ color: 0xc89a45, metalness: 1, roughness: .28 }); this.ec = ec; this.do = new THREE.InstancedMesh(dg, dm, ND);
-    for (const m of [ec, this.do]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); } this.hemi = new THREE.HemisphereLight(0xffffff, 0x554c40, 1.6); scene.add(this.hemi);
+    const ec = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), this.mE = new THREE.MeshBasicMaterial({ color: 0xffffff }), 90); const dg = new THREE.CylinderGeometry(.0052, .0056, .034, 8, 1), dm = new THREE.MeshStandardMaterial({ color: 0xc89a45, metalness: 1, roughness: .28 }); this.ec = ec; this.do = new THREE.InstancedMesh(dg, dm, ND);
+    for (const m of [ec, this.do]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); } this.mD = dm;
     const S = n => Array.from({ length: n }, () => ({ t: 0, p: V(), v: V(), q: new THREE.Quaternion(), w: V(), s: 1, pose: false })); this.e = S(90); this.d = S(ND); this.ie = this.id = 0; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Vector3(); this.col = new THREE.Color(); this.rayon = null; this.surDouille = null;
   }
   vider() { for (const p of this.p) p.t = 0; for (const e of [...this.e, ...this.d]) e.t = 0; this.ec.count = this.do.count = 0; }
@@ -44,5 +44,5 @@ export class Particules {
     if (this.ec.count) { this.e.forEach((e, i) => this.solide(e, dt, i, this.ec)); this.ec.instanceMatrix.needsUpdate = true; } if (this.do.count) { this.d.forEach((e, i) => this.solide(e, dt, i, this.do, true)); this.do.instanceMatrix.needsUpdate = true; }
   }
   // lumière ambiante reçue par la fumée
-  eclairer(c) { this.u.uL.value.lerp(c, .2); this.hemi.intensity = 1.2 + 2 * (c.r + c.g + c.b) / 3; }
+  eclairer(c) { this.u.uL.value.lerp(c, .2); this.mE.color.copy(this.u.uL.value).multiplyScalar(.9); this.mD.envMapIntensity = Math.min(1.3, (c.r + c.g + c.b) / 1.6); }
 }

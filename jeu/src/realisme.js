@@ -1,7 +1,7 @@
 // Passe de réalisme : ombres de contact, reflets des sols et finition caméra.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { commun } from './lumiere.js';
+import { commun, FAISCEAU } from './lumiere.js';
 const V = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 1.0, 1.0 ); }', BASE = `varying vec2 vUv; uniform sampler2D tDepth; uniform mat4 uP, uPi;
 vec3 lieu( vec2 q ) { vec4 p = uPi * vec4( vec3( q, texture2D( tDepth, q ).x ) * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
 float hasard( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }`;
@@ -10,14 +10,14 @@ const ombreV = `uniform sampler2DShadow uSs; uniform mat4 uSsM, uInv; uniform ve
 export class Contact extends Pass {
   constructor(cam) {
     super(); this.cam = cam; this.q = new FullScreenQuad(); this.demi = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-    const u = { tCol: { value: null }, tDepth: { value: null }, uP: { value: new THREE.Matrix4() }, uPi: { value: new THREE.Matrix4() }, uHaut: { value: new THREE.Vector3() }, uCam: { value: new THREE.Matrix4() }, uT: { value: new THREE.Vector2() }, uSs: commun.uSs, uSsM: commun.uSsM, uSd: commun.uSd, uSl: commun.uSl, uVol: { value: new THREE.Vector4(0, 0, 0, 0) } }; this.u = u;
+    const u = { tCol: { value: null }, tDepth: { value: null }, uP: { value: new THREE.Matrix4() }, uPi: { value: new THREE.Matrix4() }, uHaut: { value: new THREE.Vector3() }, uCam: { value: new THREE.Matrix4() }, uT: { value: new THREE.Vector2() }, uSs: commun.uSs, uSsM: commun.uSsM, uSd: commun.uSd, uSl: commun.uSl, uVol: { value: new THREE.Vector4(0, 0, 0, 0) }, uLp: commun.uLp, uLpD: commun.uLpD, uLpH: commun.uLpH, uNuit: commun.uNuit, uTps: commun.uT }; this.u = u;
     // alpha : ombre de contact. rgb : reflet déjà pondéré.
-    this.calcul = passe(`${BASE} ${ombreV} uniform sampler2D tCol; uniform vec3 uHaut; uniform mat4 uCam; uniform vec2 uT;
+    this.calcul = passe(`${BASE} ${FAISCEAU} ${ombreV} uniform sampler2D tCol; uniform vec3 uHaut; uniform mat4 uCam; uniform vec2 uT; uniform float uTps;
 // lecture au centre exact des pixels : sinon l'arrondi change d'une colonne à l'autre et raye les murs
 vec3 lieuC( vec2 q ) { return lieu( ( floor( q / uT ) + 0.5 ) * uT ); }
 float grain( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); vec4 k = fract( sin( vec4( dot( i, vec2( 127.1, 311.7 ) ), dot( i + vec2( 1, 0 ), vec2( 127.1, 311.7 ) ), dot( i + vec2( 0, 1 ), vec2( 127.1, 311.7 ) ), dot( i + 1.0, vec2( 127.1, 311.7 ) ) ) ) * 43758.5453 ); return mix( mix( k.x, k.y, f.x ), mix( k.z, k.w, f.x ), f.y ); }
 void main() {
-  vec2 uv0 = ( floor( gl_FragCoord.xy ) * 2.0 + 0.5 ) * uT; bool ciel = texture2D( tDepth, uv0 ).x > 0.99999; if ( ciel && uVol.x <= 0.0 ) { gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 ); return; }
+  vec2 uv0 = ( floor( gl_FragCoord.xy ) * 2.0 + 0.5 ) * uT; bool ciel = texture2D( tDepth, uv0 ).x > 0.99999; if ( ciel && uVol.x <= 0.0 && uLp.w <= 0.0 ) { gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 ); return; }
   vec2 e = uT; vec3 P = lieu( uv0 ), a = lieu( uv0 + vec2( e.x, 0 ) ) - P, b = P - lieu( uv0 - vec2( e.x, 0 ) ), c = lieu( uv0 + vec2( 0, e.y ) ) - P, d = P - lieu( uv0 - vec2( 0, e.y ) );
   vec3 N = normalize( cross( abs( a.z ) < abs( b.z ) ? a : b, abs( c.z ) < abs( d.z ) ? c : d ) ); float h = hasard( gl_FragCoord.xy ), s = 0.0, R = 0.62, k = min( R * uP[1][1] * 0.5 / -P.z, 0.22 );
   for ( int i = 0; i < 12; i++ ) { float t = ( float( i ) + h ) / 12.0, w = float( i ) * 2.39996 + h * 6.2832; vec3 v = lieuC( uv0 + vec2( cos( w ) * uP[0][0] / uP[1][1], sin( w ) ) * k * t ) - P; float r = dot( v, v ); s += max( dot( v, N ) - 0.012 + 0.0022 * P.z, 0.0 ) / ( r + 0.012 ) * smoothstep( R * R, 0.0, r ) * 0.33; }
@@ -37,7 +37,10 @@ void main() {
   }
 #endif
   // rayons de soleil dans la brume
-  if ( uVol.x > 0.0 ) { vec3 o = uCam[3].xyz, w = ( uCam * vec4( P, 1.0 ) ).xyz - o; float L = length( w ), M = min( L, 30.0 ), g = dot( w / L, uSd ), ph = 0.10 + 0.9 * pow( 0.5 + 0.5 * g, 7.0 ), som = 0.0; w /= L; for ( int i = 0; i < 10; i++ ) { float t = ( float( i ) + h ) / 10.0; vec3 q = ( uSsM * vec4( o + w * M * t, 1.0 ) ).xyz * 0.5 + 0.5; som += ( q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) ? textureLod( uSs, vec3( q.xy, q.z - 0.0008 ), 0.0 ) : 1.0; } ref += uSl * som / 10.0 * ( 1.0 - exp( -M * uVol.x ) ) * ph; if ( ciel ) ao = 1.0; }
+  if ( uVol.x > 0.0 ) { vec3 o = uCam[3].xyz, w = ( uCam * vec4( P, 1.0 ) ).xyz - o; float L = length( w ), M = min( L, 30.0 ), g = dot( w / L, uSd ), ph = 0.10 + 0.9 * pow( 0.5 + 0.5 * g, 7.0 ), som = 0.0; w /= L; for ( int i = 0; i < 10; i++ ) { float t = ( float( i ) + h ) / 10.0; vec3 q = ( uSsM * vec4( o + w * M * t, 1.0 ) ).xyz * 0.5 + 0.5; som += ( q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) ? textureLod( uSs, vec3( q.xy, q.z - 0.0008 ), 0.0 ) : 1.0; } ref += uSl * som / 10.0 * ( 1.0 - exp( -M * uVol.x ) ) * ph; }
+  // faisceau de la lampe dans la poussière
+  if ( uLp.w > 0.0 ) { vec3 o = uCam[3].xyz, w = ( uCam * vec4( P, 1.0 ) ).xyz - o; float L = length( w ), M = min( L, 12.0 ), som = 0.0; w /= L; for ( int i = 0; i < 9; i++ ) { float t = ( float( i ) + h ) / 9.0; t *= t; vec3 q = o + w * M * t, v = q - uLp.xyz; float d = length( v ); float dens = 0.45 + 0.9 * grain( q.xz * 1.5 + q.y * 1.1 + uTps * vec2( 0.11, 0.07 ) ) * grain( q.xy * 2.6 - uTps * 0.09 ); som += faisceau( dot( v / max( d, 0.01 ), uLpD ) ) * dens * ( 2.0 * sqrt( t ) + 0.05 ) / ( 1.0 + d * d * 0.22 ); } ref += vec3( 1.0, 0.95, 0.87 ) * uLp.w * som / 9.0 * M * 0.0045; }
+  if ( ciel ) ao = 1.0;
   gl_FragColor = vec4( ref, ao );
 }`, u, { REFLETS: 1 });
     this.pose = passe(`${BASE} uniform sampler2D tCol, tEff; uniform vec2 uT;
@@ -50,6 +53,7 @@ void main() {
 }`, { tCol: u.tCol, tDepth: u.tDepth, uP: u.uP, uPi: u.uPi, tEff: { value: this.demi.texture }, uT: { value: new THREE.Vector2() } });
   }
   setSize(w, h) { const x = Math.ceil(w / 2), y = Math.ceil(h / 2); this.demi.setSize(x, y); this.u.uT.value.set(1 / w, 1 / h); this.pose.uniforms.uT.value.set(1 / x, 1 / y); }
+  nuit(oui, X) { this.u.uVol.value.x = X?.direct && !oui ? X.rayons ?? .0022 : 0; }
   dehors(X) { this.u.uVol.value.x = X?.direct ? X.rayons ?? .0022 : 0; }
   reflets(oui) { if (!!this.calcul.defines.REFLETS === oui) return; if (oui) this.calcul.defines.REFLETS = 1; else delete this.calcul.defines.REFLETS; this.calcul.needsUpdate = true; }
   render(r, ecrit, lu) {
@@ -68,18 +72,20 @@ function eclaboussures() {
 // finition : netteté, contraste doux, vignette, grain
 export class Camera extends Pass {
   constructor() {
-    super(); this.q = new FullScreenQuad(passe(`varying vec2 vUv; uniform sampler2D tCol; uniform sampler2D tSang; uniform vec2 uT, uDir; uniform float uH, uG, uChoc, uMal, uSang, uAsp, uCtr;
+    super(); this.q = new FullScreenQuad(passe(`varying vec2 vUv; uniform sampler2D tCol; uniform sampler2D tSang; uniform vec2 uT, uDir; uniform float uH, uG, uChoc, uMal, uSang, uAsp, uCtr, uNu; uniform vec2 uFlou;
 void main() {
   vec2 d = vUv - 0.5; float r = dot( d, d ); vec2 k = d * r * ( 0.0020 + 0.030 * uChoc + 0.010 * uMal ); vec3 c = vec3( texture2D( tCol, vUv + k ).r, texture2D( tCol, vUv ).g, texture2D( tCol, vUv - k ).b );
   vec3 f = ( texture2D( tCol, vUv + vec2( uT.x, 0 ) ).rgb + texture2D( tCol, vUv - vec2( uT.x, 0 ) ).rgb + texture2D( tCol, vUv + vec2( 0, uT.y ) ).rgb + texture2D( tCol, vUv - vec2( 0, uT.y ) ).rgb ) * 0.25; c = max( c + clamp( c - f, -0.08, 0.08 ) * 0.38, 0.0 );
+  // flou de mouvement : seulement quand la vue tourne vite, et presque rien sur l'arme
+  { vec2 m = uFlou * ( 1.0 - 0.85 * smoothstep( 0.42, 0.10, length( ( vUv - vec2( 0.62, 0.16 ) ) * vec2( 1.0, 0.8 ) ) ) ); if ( dot( m, m ) > 0.000004 ) { float h = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); vec3 q = c; for ( int i = 1; i < 8; i++ ) q += texture2D( tCol, vUv + m * ( ( float( i ) - 0.5 + h ) / 8.0 - 0.5 ) ).rgb; c = q / 8.0; } }
   c = clamp( c, 0.0, 1.0 ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), uCtr ); c = mix( vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ), c, 1.0 + 0.04 * uCtr );
   // choc : l'image se dédouble du côté du coup. vie basse : flou des bords, couleurs qui s'éteignent
   if ( uChoc + uMal > 0.01 ) { vec3 q = vec3( 0.0 ); vec2 e = d * ( 0.05 * uMal * smoothstep( 0.05, 0.4, r ) + 0.035 * uChoc ) + uDir * uChoc * 0.012; for ( int i = 1; i < 6; i++ ) q += texture2D( tCol, vUv - e * float( i ) * 0.2 ).rgb; c = mix( c, q * 0.2, clamp( uChoc * 0.8 + uMal * smoothstep( 0.03, 0.3, r ), 0.0, 0.85 ) ); }
-  c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.46 ); c = mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, 0.96 ); { float t = dot( c, vec3( 0.3, 0.59, 0.11 ) ); c *= mix( vec3( 0.965, 1.0, 1.035 ), vec3( 1.022, 1.0, 0.968 ), smoothstep( 0.08, 0.72, t ) ); } c = mix( c, vec3( dot( c, vec3( 0.3, 0.6, 0.1 ) ) ) * vec3( 1.06, 0.94, 0.92 ), 0.62 * uMal ); c *= 1.0 - r * ( 0.62 + 0.9 * uMal );
+  c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.46 ); c = mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, 0.96 ); { float t = dot( c, vec3( 0.3, 0.59, 0.11 ) ); c *= mix( vec3( 0.965, 1.0, 1.035 ), vec3( 1.022, 1.0, 0.968 ), smoothstep( 0.08, 0.72, t ) ); } c = mix( c, vec3( dot( c, vec3( 0.3, 0.6, 0.1 ) ) ) * vec3( 1.06, 0.94, 0.92 ), 0.62 * uMal ); c = mix( c, mix( vec3( dot( c, vec3( 0.3, 0.6, 0.1 ) ) ), c, 0.80 ) * vec3( 0.97, 1.0, 1.02 ), uNu ); c *= 1.0 - r * ( 0.62 + 0.9 * uMal + 0.45 * uNu );
   // sang qui gagne depuis les bords, avec son épaisseur et ses reflets
   if ( uSang > 0.004 ) { vec2 s = vUv; vec4 g = texture2D( tSang, s ); float a = smoothstep( 1.0 - uSang, 1.0 - uSang + 0.10, g.r ), ep = clamp( ( g.r - 1.0 + uSang ) * 3.0, 0.0, 1.0 ); vec2 gr = vec2( texture2D( tSang, s + vec2( 0.0016, 0.0 ) ).g - g.g, texture2D( tSang, s + vec2( 0.0, 0.0016 * uAsp ) ).g - g.g ) * 7.0; float br = pow( clamp( dot( normalize( vec3( -gr, 0.55 ) ), normalize( vec3( -0.35, 0.65, 0.62 ) ) ), 0.0, 1.0 ), 26.0 ); vec3 co = mix( vec3( 0.40, 0.020, 0.012 ), vec3( 0.13, 0.004, 0.004 ), ep ) * ( 0.7 + 0.5 * dot( c, vec3( 0.33 ) ) ) + br * 0.32 * ep; c = mix( c, co, a * mix( 0.55, 0.93, ep ) ); c = mix( c, c * vec3( 1.0, 0.34, 0.28 ), smoothstep( 0.10, 0.55, r ) * uSang * 0.75 ); }
-  float n = fract( sin( dot( gl_FragCoord.xy + uH, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5; c += n * uG * ( 1.0 - 0.7 * dot( c, vec3( 0.33 ) ) ); gl_FragColor = vec4( c, 1.0 );
-}`, { tCol: { value: null }, uT: { value: new THREE.Vector2() }, uH: { value: 0 }, uG: { value: .028 }, uChoc: { value: 0 }, uMal: { value: 0 }, uSang: { value: 0 }, uAsp: { value: 1.78 }, uCtr: { value: .22 }, uDir: { value: new THREE.Vector2() }, tSang: { value: eclaboussures() } }));
+  float n = fract( sin( dot( gl_FragCoord.xy + uH, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5; c += n * uG * ( 1.0 + 0.6 * uNu ) * ( 1.0 - 0.7 * dot( c, vec3( 0.33 ) ) ); gl_FragColor = vec4( c, 1.0 );
+}`, { tCol: { value: null }, uT: { value: new THREE.Vector2() }, uH: { value: 0 }, uG: { value: .028 }, uChoc: { value: 0 }, uMal: { value: 0 }, uSang: { value: 0 }, uAsp: { value: 1.78 }, uCtr: { value: .22 }, uDir: { value: new THREE.Vector2() }, uNu: { value: 0 }, uFlou: { value: new THREE.Vector2() }, tSang: { value: eclaboussures() } }));
   }
   setSize(w, h) { this.q.material.uniforms.uT.value.set(1 / w, 1 / h); this.q.material.uniforms.uAsp.value = w / h; }
   render(r, ecrit, lu) { const u = this.q.material.uniforms; u.tCol.value = lu.texture; u.uH.value = (u.uH.value + 17.3) % 977; r.setRenderTarget(this.renderToScreen ? null : ecrit); this.q.render(r); }

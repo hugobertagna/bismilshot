@@ -14,12 +14,12 @@ const LIEUX = {
   rue: [1.3, .28, .14, 2600, .02, [[.052, .62], [.078, .40], [.121, .46], [.176, .28], [.243, .24], [.365, .16], [.52, .1]], .44],
   ouvert: [2.5, .68, .22, 1100, .22, [[.21, .16], [.40, .20], [.66, .13], [1.02, .10], [1.5, .06]], .40],
 };
+// fonds discrets seulement : tout coup de feu entendu est un vrai tir de la partie
 const AMBIANCES = {
-  onde_noire: { boucles: { club: .085, vent: .03 }, tirs: [5, 14, .5], ev: { explosion: [16, 44, .34], sirene: [60, 150, .10], grince: [22, 60, .10], verre_loin: [12, 34, .07], helico: [90, 200, .16] } },
-  sainte_brume: { boucles: { vent: .095 }, tirs: [3, 10, 1], ev: { explosion: [11, 34, .62], sirene: [50, 130, .15], grince: [14, 40, .16], helico: [60, 150, .40], drisse: [9, 26, .10] } },
-  aeroport: { boucles: { vent: .085, apu: .07 }, tirs: [3.5, 11, 1], ev: { explosion: [12, 36, .62], reacteur: [35, 90, .42], annonce: [24, 60, .14], grince: [16, 44, .15], helico: [55, 140, .42], drisse: [7, 20, .12], sirene: [70, 170, .11] } },
-  menu: { boucles: { vent: .08 }, tirs: [5, 15, .7], ev: { explosion: [12, 30, .52], helico: [40, 100, .30], grince: [25, 60, .10] } },
-  stand: { boucles: { vent: .22 }, ev: {}, tirs: [16, 42, .16] },
+  onde_noire: { boucles: { club: .085 }, ev: { grince: [30, 80, .08] } },
+  sainte_brume: { boucles: { vent: .045 }, ev: { grince: [24, 70, .10], drisse: [14, 40, .08] } },
+  aeroport: { boucles: { vent: .04, apu: .05 }, ev: { annonce: [35, 90, .12], grince: [30, 80, .09], drisse: [14, 40, .08] } },
+  stand: { boucles: { vent: .05 }, ev: {} },
 };
 export class Son {
   constructor() { this.volume = .8; this.pos = { x: 0, y: 0, z: 0 }; this.voix = new Set(); this.place = { petite: 0, grande: 0, rue: 1, ouvert: 0 }; this.dehors = true; this.dernier = {}; }
@@ -160,20 +160,24 @@ export class Son {
     this.dehors = !dedans; const m = (a, b) => borne((taille - a) / (b - a), 0, 1), q = dedans ? m(4.5, 13) : m(11, 34), L = dedans ? { petite: 1 - q, grande: q, rue: 0, ouvert: 0 } : { petite: 0, grande: 0, rue: 1 - q, ouvert: q }; this.place = L; if (!this.B || this.muet) return; const t = this.t; for (const k in L) this.salles[k].e.gain.setTargetAtTime(L[k], t, .25); this.ouvrir(); this.abri(dedans);
   }
   abri(d) { if (this.abrite === d || !this.B) return; this.abrite = d; this.voile.frequency.setTargetAtTime(d ? 620 : 18000, this.t, .35); for (const k in this.fond || {}) { const b = this.fond[k]; b.g.gain.setTargetAtTime(b.v * (d && k !== 'club' ? .5 : 1), this.t, .5); } }
-  // fond de guerre : vent, combats au loin, explosions qui roulent. Une boucle et des événements au hasard
+  // fond du lieu : une boucle et quelques bruits de décor
   ambiance(id = null, dedans) { if (dedans !== undefined) this.abri(!!dedans); if (this.amb === id) return; this.amb = id; if (this.B) this.lancer(); }
   lancer() {
     if (!this.B) return; const t = this.t; for (const k in this.fond || {}) { const b = this.fond[k]; b.g.gain.cancelScheduledValues(t); b.g.gain.setTargetAtTime(0, t, .4); b.s.stop(t + 2.5); } this.fond = {}; this.ev = {}; const A = AMBIANCES[this.amb]; if (!A || !this.F) return;
     for (const k in A.boucles) { const L = this.F['boucle_' + k]; if (!L) continue; const s = this.c.createBufferSource(), g = this.c.createGain(), v = A.boucles[k], a = L[0].a; s.buffer = a; s.loop = true; s.loopStart = L[0].debut; s.loopEnd = L[0].debut + L[0].tour; g.gain.value = 0; g.gain.setTargetAtTime(v * (this.abrite && k !== 'club' ? .5 : 1), t, 1.2); s.connect(g); g.connect(k === 'club' ? this.B.dedans : this.B.ciel); s.onended = () => { s.disconnect(); g.disconnect(); }; s.start(t, .3 + Math.random() * 12); this.fond[k] = { s, g, v }; }
-    this.ev.tirs = t + hasard(1, 4); for (const k in A.ev) this.ev[k] = t + hasard(.15, .8) * A.ev[k][1];
+    for (const k in A.ev) this.ev[k] = t + hasard(.15, .8) * A.ev[k][1];
   }
   tic() {
     if (!this.F || !this.amb || !this.ev || !this.c) return; const t = this.t; if (this.bloque !== this.gele) { this.gele = this.bloque; this.B.ciel.gain.setTargetAtTime(this.bloque ? 0 : 1, t, .1); this.B.dedans.gain.setTargetAtTime(this.bloque ? 0 : 1, t, .1); } if (this.muet || (typeof document !== 'undefined' && document.hidden && this.heure === undefined)) return; const A = AMBIANCES[this.amb]; if (!A) return;
-    if (t >= this.ev.tirs) { this.ev.tirs = t + hasard(A.tirs[0], A.tirs[1]); this.echange(A.tirs[2]); } for (const k in A.ev) if (t >= this.ev[k]) { const [a, b, g] = A.ev[k]; this.ev[k] = t + hasard(a, b); const an = hasard(0, 6.283), q = this.pos, R = k === 'grince' || k === 'verre_loin' || k === 'drisse' ? 22 : 90; this.jouer(k, { p: { x: q.x + Math.cos(an) * R, y: q.y + 3, z: q.z + Math.sin(an) * R }, bus: 'ciel', g: g * hasard(.45, .75), r: hasard(.92, 1.08), ref: 400, rev: .22, son: false, air: false, prio: .7 }); }
+    for (const k in A.ev) if (t >= this.ev[k]) { const [a, b, g] = A.ev[k]; this.ev[k] = t + hasard(a, b); const an = hasard(0, 6.283), q = this.pos, R = k === 'grince' || k === 'verre_loin' || k === 'drisse' ? 22 : 90; this.jouer(k, { p: { x: q.x + Math.cos(an) * R, y: q.y + 3, z: q.z + Math.sin(an) * R }, bus: 'ciel', g: g * hasard(.45, .75), r: hasard(.92, 1.08), ref: 400, rev: .22, son: false, air: false, prio: .7 }); }
   }
-  // un accrochage au loin : une rafale, parfois une réponse d'ailleurs
-  echange(f) {
-    const q = this.pos; let t = 0; for (let k = 0, n = un([1, 1, 2, 2, 3]); k < n; k++) { const v = un(['ak', 'm4', 'ak', 'm4', 'smg', 'sniper', 'pistolet']), A = VOIX[v], an = hasard(0, 6.283), loin = Math.random(), p = { x: q.x + Math.cos(an) * 90, y: q.y + 2, z: q.z + Math.sin(an) * 90 }, m = Math.round(hasard(...A.n)), r = hasard(.94, 1.03); for (let i = 0; i < m; i++) { this.jouer(this.a('loin_' + v) ? 'loin_' + v : 'tir_' + v, { p, bus: 'ciel', g: f * (.24 - .16 * loin) * hasard(.8, 1.05), r: r * hasard(.99, 1.01), dt: t, ref: 400, lp: 2600 - 1900 * loin, rev: .35 + .3 * loin, son: false, air: false, prio: .5 }); t += A.cad * hasard(.96, 1.06); } t += hasard(.35, 1.9); }
+  // thème de l'accueil : v = force, 0 = coupé et déchargé de la lecture
+  theme(v) {
+    v = Math.max(0, +v || 0); if (!this.c || v === this.vTheme) return; this.vTheme = v; const t = this.c.currentTime;
+    if (!v) { if (this.th) { const { s, g } = this.th; this.th = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .12); s.stop(t + .8); } return; }
+    if (this.th) { this.th.g.gain.setTargetAtTime(v * .6, t, .25); return; }
+    this.thA ??= fetch(new URL('../assets/sons/theme.webm', import.meta.url)).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => this.c.decodeAudioData(b)).catch(() => { this.thA = null; return null; });
+    this.thA.then(a => { if (!a || !this.vTheme || this.th) return; const s = this.c.createBufferSource(), g = this.c.createGain(), q = this.c.currentTime; s.buffer = a; s.loop = true; s.loopStart = 0; s.loopEnd = Math.min(a.duration, 24 * 4 * 60 / 88); g.gain.value = 0; g.gain.setTargetAtTime(this.vTheme * .6, q, .6); s.connect(g); g.connect(this.g); s.onended = () => { s.disconnect(); g.disconnect(); }; s.start(); this.th = { s, g }; });
   }
   lame(p) { if (this.muet) return; const t = this.c.currentTime, s = this.lieu(p, 2.5); this.souffle('bandpass', 1700, 1.4, t + .05, .05, .11, p ? .5 : .28, s); this.souffle('highpass', 4200, 1, t + .08, .02, .07, p ? .2 : .1, s); }
   entaille(p) { if (this.a('chair')) this.jouer('chair', { p, g: p ? .8 : .55, r: 1.1, ref: 2.5, rev: .08, prio: 3 }); if (this.muet) return; const t = this.c.currentTime, s = this.lieu(p, 2.5), v = p ? .8 : .5; this.souffle('lowpass', 900, .8, t, .001, .09, v, s); this.souffle('bandpass', 3100, 2, t, .001, .05, v * .6, s); this.osc('sine', 150, t, .001, .10, v * .8, s, 55); }

@@ -14,12 +14,14 @@ export const GM = {
   rounds: { nom: 'Sans retour', texte: 'Une seule vie par manche. La dernière équipe debout remporte la manche.', cible: () => 4, choix: [2, 4, 6, 8], unite: 'manches', duree: 15, camps: true, min: 2, ico: i('<path d="M14 6h20M14 42h20M16 6c0 10 16 12 16 18S16 32 16 42M32 6c0 10-16 12-16 18"/>') },
 };
 export const NOMS_GM = Object.keys(GM);
+// le mode zombie se lance à part : il n'est ni voté ni mélangé aux autres
+Object.defineProperty(GM, 'zombie', { enumerable: false, value: { nom: 'Zombie', texte: 'Tenez Quai 13 le plus longtemps possible, manche après manche.', cible: () => 1, choix: [1, 1], unite: 'manches', duree: 60, min: 1, ico: i('<path d="M10 22a14 14 0 0 1 28 0v9l-6 3v6H16v-6l-6-3z"/><circle cx="18.5" cy="24" r="3"/><circle cx="29.500" cy="24" r="3"/><path d="M24 30v3"/>') } });
 // modes à une vie par manche
-export const parManches = r => r?.mode === 'rounds' || r?.mode === 'rd';
+export const parManches = r => r?.mode === 'rounds' || r?.mode === 'rd' || r?.mode === 'zombie';
 export const nomMode = r => r.stand ? 'Entraînement' : GM[r.mode].nom + (r.hard ? ' hardcore' : '');
 export const partage = n => [Math.ceil(n / 2), Math.floor(n / 2)];
 export const format = (n, mode) => mode === 'solo' ? Array(n).fill(1).join('v') : partage(n).join('v');
-export function regles(mode, map, n, o = {}) { const [moi, eux] = partage(n), g = GM[mode]; return { mode, map, moi, eux, hard: false, cible: g.cible(moi), duree: g.duree, niveau: 'normal', armes: 'toutes', retour: 4, camps: !!g.camps, tete: false, ...o }; }
+export function regles(mode, map, n, o = {}) { const [moi, eux] = partage(n), g = GM[mode]; return { mode, map, moi, eux, hard: false, nuit: false, cible: g.cible(moi), duree: g.duree, niveau: 'normal', armes: 'toutes', retour: 4, camps: !!g.camps, tete: false, ...o }; }
 
 const NEUTRE = new THREE.Color(.75, .75, .7), ALLIE = new THREE.Color(.07, .95, .86), ENNEMI = new THREE.Color(1.1, .22, .07), DISPUTE = new THREE.Color(1.1, .8, .15), RAYON = 3;
 let voile, formes;

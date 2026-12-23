@@ -6,7 +6,7 @@ export const LAME_A = { nom: 'Couteau', type: 'Arme blanche', lame: true, place:
 export const COUPS = { f: { d: .62, c: .38, p: 2.15 }, h: { d: .50, c: .40, p: 2.15 }, v: { d: .66, c: .50, p: 2.4 } };
 export const JEUX = { toupie: 1.25, lancer: 1.0, mains: 3.1 };
 // étapes : [moment, avant, gauche, haut, pointe (avant, gauche, haut), tranchant (avant, gauche, haut)]
-const REPOS = [.43, -.135, -.165, .36, .50, .78, .55, .60, -.55], GARDE = [.35, .165, -.225, .45, -.45, .62, .60, -.4, -.45], etape = (t, ...a) => [t, ...a];
+const REPOS = [.43, -.135, -.165, .36, .50, .78, .55, .60, -.55], GARDE = [.30, .20, -.40, .45, -.45, .62, .60, -.4, -.45], etape = (t, ...a) => [t, ...a];
 const GESTES = {
   h: [etape(0, ...REPOS), etape(.20, .40, .07, -.05, .40, .88, .24, .85, -.40, .10), etape(.42, .52, -.05, -.07, .94, .16, .28, .1, -1, .05), etape(.60, .47, -.20, -.08, .52, -.82, .16, -.80, -.56, 0), etape(.74, .43, -.21, -.13, .55, -.60, .40, -.7, -.6, -.1), etape(1, ...REPOS)],
   v: [etape(0, ...REPOS), etape(.30, .40, -.095, .085, -.18, .26, .93, .97, 0, .22), etape(.40, .42, -.09, .075, .15, .22, .96, .97, 0, -.1), etape(.52, .51, -.06, -.05, .90, .14, .30, .28, 0, -.95), etape(.64, .49, -.03, -.17, .82, .16, -.50, -.50, 0, -.84), etape(.76, .46, -.06, -.19, .80, .20, -.38, -.4, 0, -.9), etape(1, ...REPOS)],
