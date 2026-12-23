@@ -1,0 +1,85 @@
+/* Cartes de visite, emblèmes en relief, panneau de choix, missions de skins */
+.embleme.relief u { position: absolute; inset: 11%; display: block; text-decoration: none; }
+.embleme.relief.grand u { inset: 0; }
+.embleme .ea, .embleme .eb { background: var(--e) 66.667% 0/400% 100% no-repeat, linear-gradient(var(--ta), var(--ta)); background-blend-mode: hard-light; -webkit-mask: var(--e) 0 0/400% 100% no-repeat; mask: var(--e) 0 0/400% 100% no-repeat; }
+.embleme .eb { background: var(--e) 66.667% 0/400% 100% no-repeat, linear-gradient(var(--tb), var(--tb)); background-blend-mode: hard-light; -webkit-mask-position: 33.333% 0; mask-position: 33.333% 0; }
+.embleme .en { background: var(--e) 100% 0/400% 100% no-repeat; }
+.embleme.relief:not(.mini) { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+
+.passe.art { -webkit-mask: none; mask: none; isolation: isolate; }
+.passe.art::after { content: none; }
+.passe.art .fd::after { background: linear-gradient(90deg, rgba(5,6,6,.80), rgba(5,6,6,.58) 42%, rgba(5,6,6,0) 74%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.passe.art .tx { margin-left: 4px; }
+.passe.art :is(b, span, em) { text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.75); color: #fff; }
+.passe .bombes { position: relative; display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 2px 8px 2px 6px; font-size: 17px; font-weight: 700; line-height: 1.2; color: #ffe7b0; background: rgba(8,8,7,.74); border: 1px solid rgba(255,196,90,.55); quotes: none; font-variant-numeric: tabular-nums; }
+.passe .bombes svg { width: .95em; height: .95em; fill: currentColor; }
+.passe .bombes.or { color: #2a1700; background: linear-gradient(180deg, #ffe9a6, #d99a24); border-color: #fff0c0; }
+.passe .bombes::before, .passe .bombes::after { content: none; }
+.passe em:empty { display: none; }
+
+.passe .anim { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.anim::before, .anim::after { content: ""; position: absolute; }
+.anim.reflet::before { inset: -40% auto -40% -30%; width: 16%; background: linear-gradient(90deg, transparent, rgba(255,250,230,.50), transparent); transform: rotate(16deg); animation: cv-reflet 6.500s ease-in-out infinite; }
+.anim.braises::before, .anim.braises::after { inset: 0 0 -100% 0; background-image: radial-gradient(circle, #ffd08a 0 1px, rgba(255,110,20,.55) 1.800px, transparent 3px), radial-gradient(circle, #ffb35a 0 .8px, rgba(255,80,10,.5) 1.500px, transparent 2.600px), radial-gradient(circle, #ffe2b0 0 .7px, rgba(255,120,30,.5) 1.300px, transparent 2.200px); background-size: 137px 100px, 89px 50px, 211px 100px; background-position: 11px 20px, 52px 7px, 120px 61px; animation: cv-braises 7s linear infinite; }
+.anim.braises::after { opacity: .6; transform: scaleX(-1); animation-duration: 11s; animation-direction: normal; }
+.anim.neige::before { inset: -100% 0 0 -30%; background-image: radial-gradient(circle, #fff 0 1px, transparent 2px), radial-gradient(circle, rgba(255,255,255,.8) 0 .8px, transparent 1.700px); background-size: 73px 50px, 41px 25px; background-position: 9px 12px, 30px 4px; animation: cv-neige 3.500s linear infinite; }
+.anim.balayage::before { left: 67.500%; top: 53.700%; width: 200%; aspect-ratio: 1; border-radius: 50%; margin: -100% 0 0 -100%; background: conic-gradient(rgba(90,255,150,0) 0 290deg, rgba(90,255,150,.42)); animation: cv-tour 5s linear infinite; }
+.anim.eclair::before { inset: 0; background: radial-gradient(ellipse at 69% 10%, rgba(215,225,255,.95), rgba(150,175,255,.25) 45%, transparent 75%); mix-blend-mode: screen; opacity: 0; animation: cv-eclair 7s linear infinite; }
+@keyframes cv-reflet { 0%, 45% { translate: 0; } 100% { translate: 900%; } }
+@keyframes cv-braises { to { translate: 0 -50%; } }
+@keyframes cv-neige { to { translate: 12% 50%; } }
+@keyframes cv-tour { to { rotate: 360deg; } }
+@keyframes cv-eclair { 0%, 61%, 64%, 70%, 100% { opacity: 0; } 62% { opacity: .9; } 65% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .passe .anim { display: none; } }
+
+/* panneau plein écran */
+#grandePasse { display: none !important; }
+#carte.plein.panneau { --pan: 100vw; background: none; }
+#carte.plein.panneau > div { width: 100%; max-width: none; padding-bottom: 0; border-right: 0; }
+#carte > div > header { padding-bottom: 10px; }
+#carte .corps { overflow: hidden; gap: 12px; padding: 0; }
+.cvhaut { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 400px); gap: clamp(16px, 2vw, 36px); align-items: center; flex: none; }
+.cvap { min-width: 0; container-type: inline-size; }
+.passe.immense { width: min(100%, 118vh); height: auto; aspect-ratio: 4; padding: 0 3.500cqw 0 2.600cqw; gap: 2.200cqw; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+.passe.immense > .embleme { width: min(15.500cqw, 19vh); height: min(15.500cqw, 19vh); }
+.passe.immense b { font-size: min(4.700cqw, 6vh); line-height: 1.1; }
+.passe.immense span { font-size: min(2.700cqw, 3.400vh); }
+.passe.immense .bombes { font-size: min(3.200cqw, 4vh); }
+.passe.immense:not(.art) { -webkit-mask: none; mask: none; }
+.passe.immense::after { content: none; }
+.passe.immense .anim.braises::before, .passe.immense .anim.braises::after { background-size: 274px 200px, 178px 100px, 422px 200px; }
+.cvinfo { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cvinfo .rang { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.cvinfo #pseudo { flex: 1; min-width: 0; max-width: 230px; }
+.cvb small { display: block; color: var(--g); font-size: 14px; }
+.cvb input { width: 22px; height: 22px; accent-color: var(--r); flex: none; }
+.cvverrou { display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: rgba(196,58,31,.16); border-left: 3px solid var(--r); }
+.cvverrou > div { flex: 1; min-width: 0; } .cvverrou b, .cvverrou span { display: block; } .cvverrou b { font-size: 19px; } .cvverrou small { color: var(--g); }
+.cadenas { width: 15px; height: 15px; fill: currentColor; flex: none; } .cvverrou .cadenas { width: 28px; height: 28px; }
+#carte .mbarre, .mission .mbarre { height: 5px; margin: 6px 0 3px; background: rgba(236,230,214,.16); overflow: hidden; } #carte .mbarre i, .mission .mbarre i { display: block; height: 100%; background: var(--foc); }
+#carte .cvonglets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; flex: none; border-bottom: 1px solid var(--l); }
+#carte .cvonglets button { font-size: clamp(18px, 2.500vh, 24px); font-weight: 700; padding: 9px 6px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--g); }
+#carte .cvonglets .actif { color: #fff; border-bottom-color: var(--r); background: var(--f1); }
+.cvgrille { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 28px 4px; scrollbar-color: #4a473d transparent; }
+.cvgrille h3 { margin: 16px 0 10px; } .cvgrille h3:first-child { margin-top: 2px; }
+.familles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; } .familles button, .cvoutils .ligne > button:not(.teinte) { font-size: 16px; padding: 5px 12px; background: var(--f1); border: 1px solid var(--l); color: var(--p); } .familles .actif, .cvoutils .ligne > button:not(.teinte).actif { background: var(--p); color: #14150f; }
+.cvs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+.cv { position: relative; display: block; padding: 0; aspect-ratio: 4; overflow: hidden; background: #14150f; border: 0; outline: 1px solid var(--l); text-align: left; }
+.cv :is(img, i) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: scale .25s; }
+.cv b { position: absolute; left: 0; bottom: 0; max-width: 100%; padding: 14px 24px 5px 10px; font-size: 17px; line-height: 1.15; color: #fff; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, rgba(5,6,6,.80), rgba(5,6,6,.45) 65%, transparent); }
+.cv:hover :is(img, i) { scale: 1.05; } .cv:focus-visible, .em:focus-visible { outline: 3px solid var(--foc); }
+.cv.actif, .em.actif { outline: 3px solid var(--p); outline-offset: 1px; }
+.cv.verrou :is(img, i) { filter: grayscale(.85) brightness(.42); } .cv.verrou b { color: #cfc9ba; }
+.cv > span, .em > span { position: absolute; right: 6px; top: 6px; display: flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 14px; color: #ffe2b8; background: rgba(8,8,7,.80); font-variant-numeric: tabular-nums; }
+.ems { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.em { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px 9px; background: var(--f1); border: 0; outline: 1px solid var(--l); color: var(--p); } .em .embleme { width: 92px; height: 92px; } .em b { font-size: 15px; font-weight: 500; line-height: 1.15; } .em:hover { background: var(--f2); }
+.em.verrou .embleme { filter: grayscale(1) brightness(.38); } .em.verrou b { color: var(--g); }
+.cvoutils { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); gap: 6px 40px; flex: none; } .cvoutils .rang > span { white-space: nowrap; } .cvoutils .rang { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; } .cvoutils .ligne { flex-wrap: wrap; } .cvoutils .teinte { width: 24px; height: 24px; }
+.cvgrille .titres { display: flex; flex-wrap: wrap; gap: 8px; } .cvgrille .titres button { display: inline-flex; align-items: center; gap: 7px; } .cvgrille .titres .verrou { color: var(--g); opacity: .75; }
+.cvgrille #titre { width: min(340px, 100%); }
+@media (max-width: 900px) { .cvhaut { grid-template-columns: minmax(0, 1fr); } #carte .corps { overflow-y: auto; } .cvgrille { overflow: visible; flex: none; } .cvoutils { grid-template-columns: minmax(0, 1fr); } .cvs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); } }
+
+/* missions de skins dans l'armurerie */
+.mission { flex: none; } .mission > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; } .mission b { font-size: 18px; } .mission span { color: var(--g); font-size: 15px; }
+.skin { position: relative; } .skin small { display: block; margin-top: 2px; font-size: 13px; color: var(--g); font-variant-numeric: tabular-nums; }
+.skin.verrou { cursor: not-allowed; color: var(--g) !important; } .skin.verrou i { display: grid; place-items: center; filter: grayscale(.7) brightness(.5); } .skin.verrou .cadenas { width: 20px; height: 20px; fill: #fff; }

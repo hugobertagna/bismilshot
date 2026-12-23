@@ -1,0 +1,93 @@
+{
+ "note": "Voix radio du jeu. Pour changer une voix : remplace le fichier mp3 en gardant son nom, ou change « fichier » ici. Voix de test, lues par la synthèse vocale de Windows.",
+ "voix": {
+  "drone_allie": {
+   "fichier": "drone_allie.mp3",
+   "texte": "Drone allié en vol."
+  },
+  "drone_ennemi": {
+   "fichier": "drone_ennemi.mp3",
+   "texte": "Drone ennemi repéré. Reste à couvert."
+  },
+  "missile_allie": {
+   "fichier": "missile_allie.mp3",
+   "texte": "Missile allié en approche."
+  },
+  "missile_ennemi": {
+   "fichier": "missile_ennemi.mp3",
+   "texte": "Missile ennemi en approche ! À couvert !"
+  },
+  "bombe_allie": {
+   "fichier": "bombe_allie.mp3",
+   "texte": "Bombe nucléaire alliée en approche."
+  },
+  "bombe_ennemi": {
+   "fichier": "bombe_ennemi.mp3",
+   "texte": "Alerte ! Bombe nucléaire ennemie en approche !"
+  },
+  "drone_pret": {
+   "fichier": "drone_pret.mp3",
+   "texte": "Drone prêt."
+  },
+  "missile_pret": {
+   "fichier": "missile_pret.mp3",
+   "texte": "Missile prêt."
+  },
+  "bombe_prete": {
+   "fichier": "bombe_prete.mp3",
+   "texte": "Bombe nucléaire prête. À toi de jouer."
+  },
+  "attaque": {
+   "fichier": "attaque.mp3",
+   "texte": "À l'attaque. Pose la bombe."
+  },
+  "defense": {
+   "fichier": "defense.mp3",
+   "texte": "En défense. Protège les deux sites."
+  },
+  "charge_posee": {
+   "fichier": "charge_posee.mp3",
+   "texte": "Bombe posée."
+  },
+  "charge_desamorcee": {
+   "fichier": "charge_desamorcee.mp3",
+   "texte": "Bombe désamorcée."
+  },
+  "charge_explose": {
+   "fichier": "charge_explose.mp3",
+   "texte": "Le site est détruit."
+  },
+  "charge_sol": {
+   "fichier": "charge_sol.mp3",
+   "texte": "La bombe est au sol."
+  },
+  "charge_prise": {
+   "fichier": "charge_prise.mp3",
+   "texte": "Bombe récupérée."
+  },
+  "manche_gagnee": {
+   "fichier": "manche_gagnee.mp3",
+   "texte": "Manche gagnée."
+  },
+  "manche_perdue": {
+   "fichier": "manche_perdue.mp3",
+   "texte": "Manche perdue."
+  },
+  "camp": {
+   "fichier": "camp.mp3",
+   "texte": "Changement de camp."
+  },
+  "dernier": {
+   "fichier": "dernier.mp3",
+   "texte": "Tu es le dernier en vie."
+  },
+  "victoire": {
+   "fichier": "victoire.mp3",
+   "texte": "Victoire. Beau travail."
+  },
+  "defaite": {
+   "fichier": "defaite.mp3",
+   "texte": "Défaite. On se replie."
+  }
+ }
+}

@@ -39,6 +39,9 @@ const cle = l => EMPLACEMENTS.map(p => l?.[p] || 'origine').join('.');
 
 // ---------------------------------------------------------------- repères relevés sur chaque arme
 // ox : place du viseur. gx : place sous le canon. coupe : au-dessus de cette hauteur, la visée d'origine se démonte.
+export const lieuPoignee = id => ({ x: PLACE[id].gx, y: RELEVE[id].bas });
+// où se montent les pièces, dans le repère de l'arme. ch : boîte du chargeur
+export function ancres(id, l, ch) { const P = PLACE[id], r = RELEVE[id], L = LONG[l?.canon] || 0, nu = !l?.optique || l.optique === 'origine', bas = !l?.poignee || l.poignee === 'origine' ? .004 : l.poignee === 'verticale' ? .040 : .022; return { optique: new THREE.Vector3(nu && P.point ? P.point[0] : P.ox, nu ? monter(id, null).mire[0][1] : r.axe, 0), canon: new THREE.Vector3(ARMES[id].canon + L * .55 - .012, r.bouche, 0), chargeur: ch && !ch.isEmpty() ? new THREE.Vector3((ch.min.x + ch.max.x) / 2, ch.min.y + (ch.max.y - ch.min.y) * .28, 0) : new THREE.Vector3(P.gx - .06, r.bas + .012, 0), poignee: new THREE.Vector3(P.gx, r.bas - bas, 0) }; }
 const PLACE = { nocturne: { ox: .030, gx: .235, point: [-.026, .0623, .017] }, guepe: { ox: .015, gx: .188, coupe: .0486 }, tonnerre: { ox: .050, gx: .185 }, silence: { ox: .055, gx: .335 }, ak47_or: { ox: -.010, gx: .235 }, eclipse: { ox: -.050, gx: .055, poing: 1 }, luciole: { ox: -.080, gx: .012, poing: 1 } };
 const RELEVE = {};
 export function relever(id, scene) {

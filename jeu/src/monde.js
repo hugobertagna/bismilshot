@@ -18,6 +18,9 @@ export class Monde {
   }
   ci(x) { return Math.max(0, Math.min(this.nx - 1, Math.floor(x - this.x0))); }
   cj(z) { return Math.max(0, Math.min(this.nz - 1, Math.floor(z - this.z0))); }
+  // vitre brisée ou remise en place
+  retirer(b) { for (const L of this.cases) { const i = L.indexOf(b); if (i >= 0) L.splice(i, 1); } }
+  remettre(b) { const ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz + 0.35, ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz + 0.35; for (let i = this.ci(b.x - ex); i <= this.ci(b.x + ex); i++) for (let j = this.cj(b.z - ez); j <= this.cj(b.z + ez); j++) this.cases[i * this.nz + j].push(b); }
   proches(x, z) { return this.cases[this.ci(x) * this.nz + this.cj(z)]; }
   // distance horizontale d'un point à une boîte (0 = dedans)
   ecart(b, x, z) {
@@ -136,6 +139,23 @@ export class Monde {
     const a = this.noeud(...(this.carte.depart_navigation || [0, 0, 3])); this.ok = new Uint8Array(N); const q = [a]; this.ok[a] = 1;
     while (q.length) { const n = q.pop(), v = V[n]; for (let k = 0; k < v.length; k += 2) if (!this.ok[v[k]]) { this.ok[v[k]] = 1; q.push(v[k]); } }
     this.libres = []; for (let n = 0; n < N; n++) if (this.ok[n]) this.libres.push(n);
+  }
+  // Départs abrités, cherchés dans la map : assez de place, peu de longues lignes de tir, et loin des entrées. bases : ceux de chaque camp, sans vue sur l'autre.
+  get abris() {
+    if (this.abris_) return this.abris_; const D = this.carte.departs, P = [], pas = Math.max(3.2, Math.sqrt((this.lim[1] - this.lim[0]) * (this.lim[3] - this.lim[2])) / 22), vus = new Map(), DIR = Array.from({ length: 20 }, (_, i) => [Math.sin(i * Math.PI / 10), Math.cos(i * Math.PI / 10)]);
+    for (const n of this.libres) { const p = this.pos(n), k = Math.floor(p.x / pas) + ',' + Math.floor(p.z / pas) + ',' + Math.round(p.y / 2); if (this.vois[n].length < 16) continue; (vus.get(k) || vus.set(k, []).get(k)).push(p); }
+    for (const L of vus.values()) {
+      let m = null; for (let q = 0; q < Math.min(6, L.length); q++) {
+        const p = L[Math.floor((q + .5) * L.length / Math.min(6, L.length))]; let s = 0, long = 0, pres = 9, cap = 0, best = -1; const T = DIR.map(([x, z]) => { const h = this.rayon(p.x, p.y + 1.5, p.z, x, 0, z, 60); return h ? h.t : 60; });
+        T.forEach((t, i) => { s += Math.min(t, 40); long = Math.max(long, t); pres = Math.min(pres, t); const v = Math.min(t, 14) + .5 * Math.min(T[(i + 1) % 20], 14) + .5 * Math.min(T[(i + 19) % 20], 14); if (v > best) { best = v; cap = i; } }); s /= 20; if (pres < .55 || p.y > (this.carte.depart_max ?? 6)) continue;
+        const n = s + long * .10; if (!m || n < m.n) m = { n, long, position: [p.x, p.y, p.z], rotation_y_deg: cap * 18 };
+      } if (m) P.push(m);
+    }
+    P.sort((a, b) => a.n - b.n); const points = P.slice(0, Math.max(24, Math.min(90, Math.round(P.length * .5)))), c = L => L.reduce((s, x) => [s[0] + x.position[0] / L.length, s[1] + x.position[2] / L.length], [0, 0]), A = c(D.equipe_a), B = c(D.equipe_b), d2 = (B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2, t = p => ((p.position[0] - A[0]) * (B[0] - A[0]) + (p.position[2] - A[1]) * (B[1] - A[1])) / d2;
+    // camps : ce qui ne voit rien de l'autre côté, regroupé
+    const cote = q => [...points, ...(q ? D.equipe_b : D.equipe_a)].filter(p => (q ? 1 - t(p) : t(p)) < .22), H = p => ({ x: p.position[0], y: p.position[1] + 1.55, z: p.position[2] }), brut = [cote(0), cote(1)];
+    const bases = brut.map((L, q) => { const S = L.filter(p => !brut[1 - q].some(o => this.voit(H(p), H(o)))), g = q ? B : A; return S.sort((a, b) => Math.hypot(a.position[0] - g[0], a.position[2] - g[1]) - Math.hypot(b.position[0] - g[0], b.position[2] - g[1])).slice(0, 9); });
+    return this.abris_ = { points, bases };
   }
   pos(n) { const c = this.nc[n]; return { x: this.ox + (Math.floor(c / this.gz) + .5) * this.pas, y: this.ny_[n], z: this.oz + (c % this.gz + .5) * this.pas }; }
   noeud(x, y, z, seul = false) {

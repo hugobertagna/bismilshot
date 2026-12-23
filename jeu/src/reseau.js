@@ -7,7 +7,7 @@ import { verifier, EMBLEMES, FORMES, FONDS } from './carte.js';
 import { CARTES } from './cartes.js';
 import { GM } from './modes.js';
 
-const SALONS = 8, VERSION = 2, LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIXE = 'bismilshot-v2-', SILENCE = 14000;
+const SALONS = 8, VERSION = 4, LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIXE = 'bismilshot-v4-', SILENCE = 14000, PATIENCE = 75000;
 const a = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), nb = (x, m = 1e4) => (Number.isFinite(x) ? Math.max(-m, Math.min(m, x)) : 0), texte = (x, n) => String(x ?? '').slice(0, n);
 export const NET = { role: null, code: '', id: 0, pairs: new Map(), max: 10, monId: '', info: () => ({}), appel: a => a.close(), recevoir: () => {}, arrive: () => {}, parti: () => {}, tic: () => {} };
 let peer = null, hote = null, vuHote = 0;
@@ -15,7 +15,7 @@ let peer = null, hote = null, vuHote = 0;
 // ---------------------------------------------------------------- contrôle de tout ce qui arrive d'un autre PC
 export const propre = {
   nb,
-  carte(c) { const o = {}; for (const k of ['pseudo', 'titre', 'a', 'b', 'c']) if (typeof c?.[k] === 'string') o[k] = c[k].slice(0, 26); if (a(EMBLEMES, c?.embleme)) o.embleme = c.embleme; if (a(FORMES, c?.forme)) o.forme = c.forme; if (a(FONDS, c?.fond)) o.fond = c.fond; return verifier(o); },
+  carte(c) { const o = {}; for (const k of ['pseudo', 'titre', 'a', 'b', 'c']) if (typeof c?.[k] === 'string') o[k] = c[k].slice(0, 26); if (a(EMBLEMES, c?.embleme)) o.embleme = c.embleme; if (a(FORMES, c?.forme)) o.forme = c.forme; if (a(FONDS, c?.fond)) o.fond = c.fond; o.bombes = c?.bombes; o.niveau = c?.niveau; o.prestige = c?.prestige; o.montre = c?.montre === true; return verifier(o); },
   classe(k) { const p = PRINCIPALES.includes(k?.p) ? k.p : PRINCIPALES[0], s = SECONDAIRES.includes(k?.s) ? k.s : SECONDAIRES[0], sk = x => (a(SKINS, x) ? x : 'origine'); return { p, s, sp: sk(k?.sp), ss: sk(k?.ss), ap: valider(p, k?.ap), as: valider(s, k?.as), atouts: [0, 1, 2].map(r => k?.atouts?.[r]).filter((x, r) => a(ATOUTS, x) && ATOUTS[x].r === r) }; },
   regles(r) { if (!a(GM, r?.mode) || !a(CARTES, r?.map)) return null; const e = (x, n, m) => Math.round(Math.max(n, Math.min(m, nb(x)))); return { mode: r.mode, map: r.map, moi: e(r.moi, 1, 5), eux: e(r.eux, 1, 9), hard: !!r.hard, cible: e(r.cible, 1, 999), duree: e(r.duree, 1, 60), niveau: ['facile', 'normal', 'difficile'].includes(r.niveau) ? r.niveau : 'normal', armes: ['toutes', 'poing', 'precision', 'pompe'].includes(r.armes) ? r.armes : 'toutes', retour: e(r.retour, 1, 15), camps: !!r.camps, tete: !!r.tete }; },
   joueur(g, persos) { return { pid: /^[\w-]{1,64}$/.test(g?.pid) ? g.pid : '', nom: texte(g?.nom, 16) || 'Joueur', cle: texte(g?.cle, 24), bot: !!g?.bot, eq: Math.round(Math.max(0, Math.min(9, nb(g?.eq)))), camp: g?.camp ? 1 : 0, carte: propre.carte(g?.carte), perso: a(persos, g?.perso) ? g.perso : 'swat', classe: propre.classe(g?.classe) }; },
@@ -34,7 +34,7 @@ export async function heberger(ouvert = false) {
   quitter(); await lib(); if (ouvert) { for (let i = 1; ; i++) { if (i > SALONS) throw new Error('Toutes les parties ouvertes sont prises. Crée une partie avec un code.'); try { peer = await ouvrirPeer(PREFIXE + 'SALON' + i); NET.code = 'SALON' + i; break; } catch (e) { if (e.type !== 'unavailable-id') throw e.type ? dire(e) : e; } } } else for (let i = 0; ; i++) { const n = crypto.getRandomValues(new Uint8Array(6)), code = [...n].map(x => LETTRES[x % LETTRES.length]).join(''); try { peer = await ouvrirPeer(PREFIXE + code); NET.code = code; break; } catch (e) { if (e.type !== 'unavailable-id' || i > 3) throw e.type ? dire(e) : e; } }
   NET.role = 'hote'; NET.id = 0; NET.monId = peer.id; let suivant = 1; const p = peer; p.on('error', () => {}); p.on('call', a => NET.appel(a)); p.on('disconnected', () => { setTimeout(() => { if (peer === p && !p.destroyed) p.reconnect(); }, 2000); });
   p.on('connection', c => {
-    let q = null; c.on('data', m => { if (!m || typeof m !== 'object' || peer !== p) return; if (!q) { if (m.k === 'sonde') { c.send({ k: 'info', v: VERSION, n: NET.pairs.size + 1, max: NET.max, libre: NET.pairs.size + 1 < NET.max && !NET.refus?.(), ...NET.info() }); return; } if (m.k !== 'salut') return; const non = m.v !== VERSION ? "Vous n'avez pas la même version du jeu." : NET.pairs.size + 1 >= NET.max ? 'Le salon est complet.' : NET.refus?.(); if (non) { c.send({ k: 'refus', t: non }); setTimeout(() => c.close(), 800); return; } q = { id: suivant++, c, vu: performance.now() }; NET.pairs.set(q.id, q); c.send({ k: 'bienvenue', id: q.id }); NET.arrive(q.id, m); return; } q.vu = performance.now(); if (m.k !== 'ping' && NET.pairs.has(q.id)) NET.recevoir(m, q.id); });
+    let q = null; c.on('data', m => { if (!m || typeof m !== 'object' || peer !== p) return; if (!q) { if (m.k === 'sonde') { c.send({ k: 'info', v: VERSION, n: NET.pairs.size + 1, max: NET.max, libre: NET.pairs.size + 1 < NET.max && !NET.refus?.(), ...NET.info() }); return; } if (m.k !== 'salut') return; const non = m.v !== VERSION ? "Vous n'avez pas la même version du jeu." : NET.pairs.size + 1 >= NET.max ? 'Le salon est complet.' : NET.refus?.(); if (non) { c.send({ k: 'refus', t: non }); setTimeout(() => c.close(), 800); return; } q = { id: suivant++, c, vu: performance.now() }; NET.pairs.set(q.id, q); c.send({ k: 'bienvenue', id: q.id }); NET.arrive(q.id, m); return; } q.vu = performance.now(); if (m.k === 'ping') q.charge = !!m.c; else if (NET.pairs.has(q.id)) NET.recevoir(m, q.id); });
     const fin = () => { if (q) sortir(q.id); }; c.on('close', fin); c.on('error', fin); setTimeout(() => { if (!q) c.close(); }, 15000);
   }); return NET.code;
 }
@@ -52,7 +52,7 @@ export async function rejoindre(code, moi) {
   return new Promise((ok, non) => {
     let recu = false; const rate = e => { if (recu) return; recu = true; clearTimeout(t); if (peer === p) quitter(); non(e); }, t = setTimeout(() => rate(new Error('Pas de réponse. Le réseau de ton ami ou le tien bloque peut-être la connexion directe.')), 20000), c = p.connect(PREFIXE + code, { reliable: true, serialization: 'json' });
     p.on('error', e => rate(dire(e))); p.on('call', a => NET.appel(a)); c.on('open', () => c.send({ k: 'salut', v: VERSION, ...moi })); c.on('error', () => rate(dire()));
-    c.on('data', m => { if (!m || typeof m !== 'object' || peer !== p) return; vuHote = performance.now(); if (recu) { if (NET.role === 'invite' && m.k !== 'ping') NET.recevoir(m, 0); return; } if (m.k === 'refus') rate(new Error(texte(m.t, 120))); else if (m.k === 'bienvenue') { recu = true; clearTimeout(t); hote = c; NET.role = 'invite'; NET.monId = p.id; NET.id = nb(m.id); NET.code = code; ok(); } });
+    c.on('data', m => { if (!m || typeof m !== 'object' || peer !== p) return; vuHote = performance.now(); if (m.k === 'ping') hoteCharge = !!m.c; if (recu) { if (NET.role === 'invite' && m.k !== 'ping') NET.recevoir(m, 0); return; } if (m.k === 'refus') rate(new Error(texte(m.t, 120))); else if (m.k === 'bienvenue') { recu = true; clearTimeout(t); hote = c; NET.role = 'invite'; NET.monId = p.id; NET.id = nb(m.id); NET.code = code; ok(); } });
     c.on('close', () => { if (!recu) rate(dire()); else if (hote === c) { quitter(); NET.parti(0); } });
   });
 }
@@ -63,6 +63,8 @@ export const pidDe = id => NET.pairs.get(id)?.c.peer || '';
 NET.appeler = (pid, flux) => peer?.call(pid, flux);
 export function disA(id, m) { const q = NET.pairs.get(id); if (q?.c.open) q.c.send(m); }
 // Horloge à part : une page cachée ne dessine plus, mais le match des autres doit continuer.
-const h = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' }))); let tPing = 0;
-h.onmessage = () => { if (!NET.role) return; const t = performance.now(); if (t - tPing > 2000) { tPing = t; dis({ k: 'ping' }); if (NET.role === 'hote') { for (const q of [...NET.pairs.values()]) if (t - q.vu > SILENCE) sortir(q.id); } else if (t - vuHote > SILENCE) { quitter(); NET.parti(0); } } NET.tic(t); };
+const h = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' }))); let tPing = 0, tTic = 0, hoteCharge = false;
+// une grande map occupe tout le navigateur : on prévient les autres, qui attendent plus longtemps avant de nous croire partis
+export function enCharge(oui) { NET.charge = oui; if (NET.role) dis({ k: 'ping', c: oui ? 1 : 0 }); }
+h.onmessage = () => { if (!NET.role) return; const t = performance.now(); if (t - tTic > 2500) { vuHote = Math.max(vuHote, t); for (const q of NET.pairs.values()) q.vu = Math.max(q.vu, t); } tTic = t; if (t - tPing > 2000) { tPing = t; dis({ k: 'ping', c: NET.charge ? 1 : 0 }); if (NET.role === 'hote') { for (const q of [...NET.pairs.values()]) if (t - q.vu > (q.charge ? PATIENCE : SILENCE)) sortir(q.id); } else if (t - vuHote > (hoteCharge ? PATIENCE : SILENCE)) { quitter(); NET.parti(0); } } NET.tic(t); };
 addEventListener('pagehide', () => { NET.pairs.forEach(q => q.c.close()); hote?.close(); });

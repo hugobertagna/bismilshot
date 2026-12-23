@@ -1,6 +1,6 @@
 // Comptes et amis. Le mot de passe part directement au service de connexion, il n'est jamais gardé par le jeu.
 import { BDD } from './bdd.js';
-import { poserCompte } from './progres.js';
+import { poserCompte, SESSION } from './progres.js';
 const CLE = 'bismilshot_session'; export const CPT = { pret: !!BDD.url, moi: null, amis: [], message: '', occupe: false }; let ses = (() => { try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } })(), change = () => {}, etat = () => '';
 export const brancherComptes = o => { change = o.change; etat = o.partie; };
 const FR = [[/invalid login/i, 'E-mail ou mot de passe incorrect'], [/already registered|already exists/i, 'Un compte existe déjà avec cet e-mail'], [/not confirmed/i, 'Confirme d’abord ton e-mail avec le lien reçu'], [/password/i, 'Mot de passe trop faible : 8 caractères au moins'], [/rate limit|too many/i, 'Trop d’essais, attends quelques minutes'], [/email|e-mail/i, 'Cet e-mail n’est pas valide'], [/fetch|network/i, 'Pas de connexion à la base']];
@@ -14,6 +14,8 @@ function sortir() { garder(null); CPT.amis = []; poser(null); }
 async function faire(f) { if (CPT.occupe) return; CPT.occupe = true; CPT.message = ''; change(); try { await f(); } catch (e) { CPT.message = e.message; } CPT.occupe = false; change(); }
 const charger = async () => { poser(await rpc('mon_profil')); if (CPT.moi) CPT.amis = await rpc('mes_amis'); };
 export const connecte = () => !!ses;
+// sans compte, on joue en invité. (« compte=1 » ne sert qu'aux essais sur ce PC, avec ?test)
+const essai = (q => q.has('test') && q.has('compte'))(new URLSearchParams(location.search)); export const invite = () => CPT.pret && !ses && !essai; SESSION.invite = invite;
 export const demarrerComptes = () => { if (CPT.pret && ses) faire(charger); };
 export const connexion = (email, password) => faire(async () => { garder(await envoyer('/auth/v1/token?grant_type=password', { email, password })); await charger(); });
 export const inscription = (email, password) => faire(async () => { const d = await envoyer('/auth/v1/signup', { email, password }); if (d.access_token) { garder(d); await charger(); } else CPT.message = 'Compte créé. Ouvre le lien reçu par e-mail, puis connecte-toi.'; });

@@ -4,16 +4,21 @@ FPS dans le navigateur, seul contre des bots ou en ligne avec des amis.
 
 **Jouer : https://hugobertagna.github.io/bismilshot/**
 
-- 2 maps : Onde Noire (boîte de nuit, jusqu'au 3v3) et Sainte-Brume (ville, jusqu'au 5v5)
-- 6 modes, killcam et option hardcore
-- 7 armes, des accessoires, des skins et 10 classes à créer
+- 3 maps : Onde Noire (boîte de nuit, jusqu'au 3v3), Sainte-Brume (ville) et Hautes-Dunes (aéroport avec avion), jusqu'au 5v5
+- Un stand de tir pour essayer ses classes
+- 7 modes, dont R&D (une bombe à poser ou à désamorcer, une seule vie par manche, changement de camp), killcam et option hardcore
+- Séries d'éliminations : drone à 3, missile guidé à 5, bombe à 25
+- 7 armes et un couteau, un établi pour monter les pièces de son arme, 10 classes à créer, des skins à débloquer par missions
+- Vitres cassables, 53 cartes de visite et des emblèmes à débloquer
+- S'installe comme une app depuis Chrome ou Edge (Réglages > Installer le jeu)
 - Jeu en ligne de pair à pair, sans bots : recherche de partie ou code à 6 caractères, jusqu'à 10 joueurs
 - Chat vocal entre alliés, à activer dans les réglages
 - Niveaux 1 à 50, 3 prestiges et statistiques
+- Sans compte, on joue avec les classes de base et rien n'est gardé
 
 ## Commandes
 
-ZQSD pour bouger, Espace pour sauter, Maj pour sprinter, C pour glisser, clic gauche pour tirer, clic droit pour viser, R pour recharger, F pour le couteau, V pour parler, M pour agrandir la carte. Saute contre un muret pour le grimper. Tout se change dans les réglages.
+ZQSD pour bouger, Espace pour sauter, Maj pour sprinter, C pour glisser, clic gauche pour tirer, clic droit pour viser, R pour recharger, 3 pour sortir le couteau, F pour un coup rapide, V pour parler, M pour agrandir la carte, E pour poser ou désamorcer la bombe. Maj retient ton souffle dans la lunette, Espace passe la killcam. Saute contre un muret pour le grimper. Tout se change dans les réglages.
 
 ## Lancer en local
 
@@ -22,6 +27,10 @@ Avec [Node.js](https://nodejs.org), double-clique sur `jouer.bat` ou lance `node
 ## Bibliothèques
 
 [three.js](https://threejs.org) (MIT), [Draco](https://github.com/google/draco) (Apache 2.0) et [PeerJS](https://peerjs.com) (MIT).
+
+## Textures, ciels et sons
+
+[Poly Haven](https://polyhaven.com) pour les photos de matières, les objets scannés et les ciels, et [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) pour les tirs enregistrés. Les deux sont en CC0.
 
 ## Modèles 3D
 

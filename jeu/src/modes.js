@@ -10,10 +10,13 @@ export const GM = {
   zone: { nom: 'Zone chaude', texte: 'Une seule zone à tenir. Elle change de place toutes les 45 secondes.', cible: () => 100, choix: [50, 100, 200], unite: 'secondes tenues', duree: 8, min: 2, ico: i('<path d="M24 6l15 9v18l-15 9-15-9V15z"/><path d="M24 17v8l6 4"/>') },
   secteurs: { nom: 'Trois secteurs', texte: 'Prends A, B et C. Plus tu en tiens, plus ton score monte vite.', cible: () => 100, choix: [50, 100, 200], unite: 'points', duree: 10, min: 2, ico: i('<path d="M6 38V22h9v16M20 38V10h9v28M34 38V26h9v12M4 38h40"/>') },
   jetons: { nom: 'Jetons', texte: "Chaque joueur éliminé lâche un jeton. Ramasse ceux d'en face pour marquer, ceux des tiens pour les bloquer.", cible: n => 4 + n * 4, choix: [5, 8, 12, 16, 25], unite: 'jetons', duree: 8, min: 2, ico: i('<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="9"/><path d="M24 7v6M24 35v6M7 24h6M35 24h6"/>') },
+  rd: { nom: 'R&D', texte: 'Une équipe pose la bombe en A ou en B, l’autre l’en empêche. Une seule vie par manche, et on change de camp.', cible: () => 4, choix: [2, 3, 4, 6], unite: 'manches', duree: 60, camps: true, min: 2, ico: i('<rect x="8" y="18" width="32" height="20"/><path d="M17 18v-5h14v5M8 28h11M29 28h11"/><circle cx="24" cy="28" r="5"/>') },
   rounds: { nom: 'Sans retour', texte: 'Une seule vie par manche. La dernière équipe debout remporte la manche.', cible: () => 4, choix: [2, 4, 6, 8], unite: 'manches', duree: 15, camps: true, min: 2, ico: i('<path d="M14 6h20M14 42h20M16 6c0 10 16 12 16 18S16 32 16 42M32 6c0 10-16 12-16 18"/>') },
 };
 export const NOMS_GM = Object.keys(GM);
-export const nomMode = r => GM[r.mode].nom + (r.hard ? ' hardcore' : '');
+// modes à une vie par manche
+export const parManches = r => r?.mode === 'rounds' || r?.mode === 'rd';
+export const nomMode = r => r.stand ? 'Entraînement' : GM[r.mode].nom + (r.hard ? ' hardcore' : '');
 export const partage = n => [Math.ceil(n / 2), Math.floor(n / 2)];
 export const format = (n, mode) => mode === 'solo' ? Array(n).fill(1).join('v') : partage(n).join('v');
 export function regles(mode, map, n, o = {}) { const [moi, eux] = partage(n), g = GM[mode]; return { mode, map, moi, eux, hard: false, cible: g.cible(moi), duree: g.duree, niveau: 'normal', armes: 'toutes', retour: 4, camps: !!g.camps, tete: false, ...o }; }
