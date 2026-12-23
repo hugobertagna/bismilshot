@@ -102,12 +102,14 @@ export function matieres(scene) { scene.traverse(o => { if (o.isMesh) commun[o.m
 const image = (n, s) => { const t = new THREE.TextureLoader().load(`assets/armes/${n}.webp`); if (s) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 const BASES = { metal_noir: () => ({ map: image('acc_metal_c', 1), normalMap: image('acc_metal_n'), color: 0x8f9298, metalness: .85, roughness: .44 }), polymere: () => ({ map: image('acc_poly_c', 1), normalMap: image('acc_poly_n'), color: 0xb0b4b6, metalness: 0, roughness: .66 }), arete_usee: () => ({ color: 0x3c3d40, metalness: 1, roughness: .34 }) };
 export const matiere = nom => commun[nom] ??= Object.assign(new THREE.MeshStandardMaterial(BASES[nom]?.() || {}), { name: nom });
+// textures d'auteur très sombres : on remonte leur teinte pour lire les pièces sous une lampe
+const ECLAT = { ext_nocturne: 1.9, ext_ak47_or: 1.8, ext_silence: 1.9, ext_tonnerre: 1.7, ext_eclipse: 1.9 };
 // copie habillée d'une matière d'arme
 export function habiller(m, skin) {
   const nom = m.name.split('.')[0], n = (commun[nom] || m).clone(); n.name = nom;
   if (nom === 'ext_verre') { n.map = n.normalMap = n.roughnessMap = n.metalnessMap = null; n.color.set(0x1b5f5c); n.emissive.set(0); n.emissiveMap = null; n.metalness = 0; n.roughness = .1; n.transparent = true; n.opacity = .12; n.depthWrite = false; return n; }
   if (nom === 'ext_lueur') return n;
-  if (nom.startsWith('ext_')) { n.envMapIntensity = nom === 'ext_ak47_or' ? .5 : .75; const s = SKINS[skin]; if (!s?.metal && nom !== 'ext_couteau') n.roughness = 1.4; if (s?.metal && nom !== 'ext_couteau') { const p = s.metal; n.userData.peau = { c: new THREE.Color(p.motif ? 0xffffff : p.c), t: p.motif ? texture(p.motif) : null, l: p.lueur ? texture(p.motif, 'noir') : null, f: p.lueur || 0, b: s.arete?.lum ? new THREE.Color(s.arete.lum).multiplyScalar(s.arete.force) : null }; if (p.k !== undefined) { n.metalness = p.k; n.metalnessMap = null; } if (p.r !== undefined) n.roughness = Math.min(1, p.r * 1.7); } return n; }
+  if (nom.startsWith('ext_')) { const s = SKINS[skin], nu = !s?.metal && nom !== 'ext_couteau'; n.envMapIntensity = nu ? 1.15 : .75; if (nu) { n.roughness = 1.15; n.color.setScalar(ECLAT[nom] || 1); n.userData.acier = true; } if (s?.metal && nom !== 'ext_couteau') { const p = s.metal; n.userData.peau = { c: new THREE.Color(p.motif ? 0xffffff : p.c), t: p.motif ? texture(p.motif) : null, l: p.lueur ? texture(p.motif, 'noir') : null, f: p.lueur || 0, b: s.arete?.lum ? new THREE.Color(s.arete.lum).multiplyScalar(s.arete.force) : null }; if (p.k !== undefined) { n.metalness = p.k; n.metalnessMap = null; } if (p.r !== undefined) n.roughness = Math.min(1, p.r * 1.7); } return n; }
   const d = SKINS[skin]?.[ROLE[nom]]; if (!d) return n;
   if (d.motif) { n.map = texture(d.motif); n.color.set(0xffffff); } else { n.map = null; n.color.set(d.c); }
   if (d.k !== undefined) { n.metalness = d.k; n.metalnessMap = null; } if (d.r !== undefined) { n.roughness = d.r; n.roughnessMap = null; }
@@ -115,9 +117,22 @@ export function habiller(m, skin) {
   return n;
 }
 
+// grain de l'acier, traces de doigts et micro-rayures, visibles seulement de près
+function grener(m) {
+  const av = m.onBeforeCompile, cle = m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (s, r) => { av.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvP; varying vec2 vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGr = uvP;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec2 vGr; float hG( vec2 p ) { return fract( sin( dot( p, vec2( 41.7, 289.1 ) ) ) * 43758.5453 ); }
+float bG( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hG( i ), hG( i + vec2( 1, 0 ) ), f.x ), mix( hG( i + vec2( 0, 1 ) ), hG( i + vec2( 1, 1 ) ), f.x ), f.y ); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+{ vec2 q = vGr; float pres = clamp( .0022 / max( length( fwidth( q ) ), 1e-6 ), 0.0, 1.0 ), g = bG( q * 190.0 ), d = bG( q * 7.0 ) * .6 + bG( q * 19.0 ) * .4, y = smoothstep( .80, .97, bG( q * vec2( 9.0, 230.0 ) ) ) * smoothstep( .45, .7, bG( q * 5.0 + 3.0 ) );
+roughnessFactor = clamp( roughnessFactor + ( g - .5 ) * .16 * pres + ( d - .5 ) * .30 - y * .14 * pres, .12, 1.0 ); diffuseColor.rgb *= 1.0 + ( g - .5 ) * .14 * pres + y * .55 * pres + ( d - .5 ) * .16; }`); };
+  m.customProgramCacheKey = () => cle + 'grain'; return m;
+}
 // repeint une arme texturée en gardant ses reliefs et son usure. À appeler après l'éclairage.
 export function peindre(m) {
-  const p = m.userData.peau; if (!p) return m; const av = m.onBeforeCompile, cle = m.customProgramCacheKey.call(m), D = `${p.t ? 1 : 0}${p.l ? 1 : 0}${p.b ? 1 : 0}`;
+  const p = m.userData.peau; if (!p) return m.userData.acier ? grener(m) : m; const av = m.onBeforeCompile, cle = m.customProgramCacheKey.call(m), D = `${p.t ? 1 : 0}${p.l ? 1 : 0}${p.b ? 1 : 0}`;
   m.onBeforeCompile = (s, r) => { av.call(m, s, r); Object.assign(s.uniforms, { uPc: { value: p.c }, uPt: { value: p.t }, uPl: { value: p.l }, uPf: { value: p.f }, uPb: { value: p.b } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvP; varying vec2 vPeau;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPeau = uvP;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPeau; uniform vec3 uPc, uPb; uniform float uPf; uniform sampler2D uPt, uPl;')

@@ -105,7 +105,7 @@ export class Monde {
           let a = (-h[k] - o[k]) / e[k], c = (h[k] - o[k]) / e[k], s = -1; if (a > c) { [a, c] = [c, a]; s = 1; }
           if (a > t0) { t0 = a; A = k; S = s; } if (c < t1) t1 = c; if (t0 > t1) break;
         }
-        if (t0 <= t1 && A >= 0 && t0 < tm) { tm = t0; best = b; ax = A; sg = S; }
+        if (t0 <= t1 && A >= 0 && t0 < tm && !(b.leve && oy + dy * t0 < b.bas + b.leve)) { tm = t0; best = b; ax = A; sg = S; }
       }
       if (tx < tz) { t = tx; tx += ix; i += si; } else { t = tz; tz += iz; j += sj; }
     }

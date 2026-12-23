@@ -11,14 +11,17 @@ float faisceau( float c ) { return 0.034 * smoothstep( 0.76, 0.93, c ) + 0.16 * 
 export const OMBRE = `uniform sampler2DShadow uSs, uSm; uniform mat4 uSsM, uSmM; uniform vec4 uSc; uniform vec3 uSd, uSl;
 float bruitP( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 float tamis( sampler2DShadow t, mat4 m, vec3 p, float r, float b, float h ) { vec4 q = m * vec4( p, 1.0 ); vec3 c = q.xyz * 0.5 + 0.5; if ( c.x < 0.002 || c.y < 0.002 || c.x > 0.998 || c.y > 0.998 || c.z > 1.0 ) return 1.0; float s = 0.0; for ( int i = 0; i < 8; i ++ ) { float a = float( i ) * 2.39996 + h, d = sqrt( ( float( i ) + 0.5 ) / 8.0 ) * r; s += textureLod( t, vec3( c.xy + vec2( cos( a ), sin( a ) ) * d, c.z - b ), 0.0 ); } return s / 8.0; }`;
+// flaques, sang et traces : bords fondus et irréguliers, posés sur le sol
+const TRACE = /^(tache_|sang)/;
 export function eclairer(m, genre, amb, opt = {}) {
+  const trace = genre !== 'D' && TRACE.test(m.name); if (trace) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2; }
   const mat = !m.transparent && /moquette|tapis|tissu|velours|cuir|papier|rideau|carton|feutre|mousse|terre|caoutchouc|platre|carpet|fabric/i.test(m.name) ? 1 : 0, H = genre === 'D' ? null : habit(m, opt.an || 8), ecaille = !H || H.uv ? 0 : /^tole/.test(m.name) ? 2 : /^(bardage|acier)/.test(m.name) ? 1 : 0, unie = H && !H.garde && !H.uv ? 1 : 0, carte = genre !== 'D', feuille = /^feuille|^sf_arbre_leaves/.test(m.name) ? 1 : 0, eau = m.name === 'eau' ? 1 : 0;
   if (H) { m.userData.H = H; if (!H.garde) m.map = null; m.normalMap = m.roughnessMap = m.metalnessMap = m.aoMap = null; }
   const uv = H?.uv, dy = opt.soleil;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, commun, amb || {}, H?.u || {});
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPm;${carte ? ' uniform vec4 uOnde;' : ''}${genre === 'L' ? '\nattribute vec2 uv1; varying vec2 vLm;' : ''}${uv ? '\nvarying vec2 vPu;' : ''}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\nvPm = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;${genre === 'L' ? '\nvLm = uv1;' : ''}${uv ? '\nvPu = uv;' : ''}${carte ? `
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPm;${carte ? ' uniform vec4 uOnde;' : ''}${genre === 'L' ? '\nattribute vec2 uv1; varying vec2 vLm;' : ''}${uv ? '\nvarying vec2 vPu;' : ''}${trace ? '\nvarying vec2 vTr;' : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvPm = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;${genre === 'L' ? '\nvLm = uv1;' : ''}${uv ? '\nvPu = uv;' : ''}${trace ? '\nvTr = uv;' : ''}${carte ? `
 if ( uOnde.x > 0.0 ) { vec3 w = vPm; vec2 e = w.xz - uOnde.yz; float d = length( e ), k = clamp( ( uOnde.x - d ) / 26.0, 0.0, 1.0 ) * smoothstep( 0.25, 2.2, w.y ); if ( k > 0.0 ) { float h = fract( sin( dot( floor( w / 2.4 ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 ), h2 = fract( h * 57.3 ); w.xz += e / max( d, 1.0 ) * k * ( 7.0 + 26.0 * h ); w.y = mix( w.y, w.y * 0.12, k * k ) + 64.0 * h2 * k * ( 1.0 - k ); } vPm = w; mvPosition = viewMatrix * vec4( w, 1.0 ); gl_Position = projectionMatrix * mvPosition; }` : ''}`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vPm; uniform float uT, uFete; uniform vec3 uBoule; ${OMBRE}
@@ -34,6 +37,12 @@ vec3 eclats( vec3 p, vec3 n ) {
   float g = smoothstep( 0.17, 0.10, length( q ) ) * step( 0.35, k ) * max( dot( n, -d ), 0.0 );
   return mix( vec3( 0.25, 0.95, 0.9 ), vec3( 1.0, 0.75, 0.55 ), step( 0.7, k ) ) * g * uFete * 1.3 / ( 1.0 + r * r * 0.03 );
 }`);
+    if (trace) f = f.replace('#include <common>', `#include <common>
+varying vec2 vTr;
+float hT( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+float bT( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hT( i ), hT( i + vec2( 1, 0 ) ), f.x ), mix( hT( i + vec2( 0, 1 ) ), hT( i + vec2( 1, 1 ) ), f.x ), f.y ); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{ vec2 q = vPm.xz; float n = bT( q * 3.1 ) * .5 + bT( q * 8.7 ) * .3 + bT( q * 27.0 ) * .2; diffuseColor.a *= smoothstep( 1.0, ${/^tache_(e|h)|^sang$/.test(m.name) ? '.90' : '.45'}, length( vTr ) + ( n - .35 ) * .75 ) * ${m.name === 'tache_g' ? '.55' : m.name === 'tache_r' ? '.6' : m.name === 'tache_e' ? '.5' : m.name === 'tache_h' ? '.7' : '.93'}; if ( diffuseColor.a < .01 ) discard; }`);
     // couleur, relief et usure tirés des photos
     if (H) f = f.replace('#include <map_fragment>', `#include <map_fragment>
 vec3 dX = dFdx( vPm ), dY = dFdy( vPm ), Ng = normalize( cross( dX, dY ) ), Tp, Bp; vec2 qP, gX, gY; float mur = 1.0 - smoothstep( 0.55, 0.8, abs( Ng.y ) );
@@ -100,7 +109,7 @@ outgoingLight += uBord * mix( 0.10, 1.0, smoothstep( 2.5, 15.0, length( vViewPos
     if (!m.transparent) f = f.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${mat || genre === 'D' ? '0.0' : 'clamp( 1.22 - roughnessFactor * 1.55, 0.0, 1.0 )'};`);
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => ['on13', ecaille, unie, genre, /_(corps|bras)$/.test(m.name) ? 1 : 0, mat, feuille, eau, dy ? 1 : 0, H ? [H.uv, H.anti, H.flaque > 0, !!H.garde, /^ph_/.test(m.name)].join('') : ''].join('-'); m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => ['on14', trace ? m.name : 0, ecaille, unie, genre, /_(corps|bras)$/.test(m.name) ? 1 : 0, mat, feuille, eau, dy ? 1 : 0, H ? [H.uv, H.anti, H.flaque > 0, !!H.garde, /^ph_/.test(m.name)].join('') : ''].join('-'); m.needsUpdate = true; return m;
 }
 let tis; const trame = () => tis ??= (() => { const t = new THREE.TextureLoader().load('./assets/matieres/fabric_pattern_07_n.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
 export const ambiance = vue => ({ uAmb: { value: new THREE.Color(.1, .1, .1) }, uBas: { value: new THREE.Color(.03, .03, .03) }, uSv: { value: 0 }, uVm: { value: vue ? 1 : 0 }, uLd: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)) }, uLc: { value: [0, 1, 2].map(() => new THREE.Color(0, 0, 0)) }, uBord: { value: new THREE.Color(0, 0, 0) }, uVis: { value: 0 }, uCoup: { value: 0 } });

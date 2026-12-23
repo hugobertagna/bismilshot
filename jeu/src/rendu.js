@@ -82,14 +82,31 @@ export class Rendu {
       if (/^(etiq_|laiton_use|bronze|papier)/.test(m.name)) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2.4, polygonOffsetUnits: -6 });
       const genre = /faisceaux/.test(pn) ? 'F' : /boule/.test(pn) ? 'B' : o.geometry.attributes.color ? 'V' : o.geometry.attributes.uv1 ? 'L' : 'B';
       if (genre === 'F') { o.material = new THREE.MeshBasicMaterial({ color: m.emissive, transparent: true, opacity: .05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); (A[base] ??= []).push(o.material); o.renderOrder = 5; o.name = 'faisceau'; return; }
-      if (genre === 'B' && !/boule/.test(pn)) { o.visible = false; return; } if (genre === 'B') { this.boule = o; o.matrixAutoUpdate = true; const a = ambiance(); a.uAmb.value.setRGB(.9, .9, .9); eclairer(m, 'D', a); m.envMapIntensity = 2.5; return; }
+      if (genre === 'B' && !/boule/.test(pn)) { o.visible = false; return; } if (/^(tache_|sang)/.test(m.name)) o.renderOrder = m.name === 'sang' ? 3 : m.name === 'sang_sec' ? 2 : 1; /* le sang reste au-dessus de l'huile */ if (genre === 'B') { this.boule = o; o.matrixAutoUpdate = true; const a = ambiance(); a.uAmb.value.setRGB(.9, .9, .9); eclairer(m, 'D', a); m.envMapIntensity = 2.5; return; }
       const cle = m.uuid + genre; if (!deja.has(cle)) {
-        const n = m.clone(); n.name = base; n.vertexColors = genre === 'V'; eclairer(n, genre, null, { an: an0 }); if (n.userData.H) { gardees.add(n.userData.H.c); gardees.add(n.userData.H.n); } deja.set(cle, n); for (const t of [n.map, n.normalMap, n.roughnessMap]) if (t) t.anisotropy = an;
+        const n = m.clone(); n.name = base; if (n.transmission > 0) { n.transmission = 0; n.transparent = true; n.opacity = Math.min(n.opacity, .3); } /* le verre réfractant redessine toute la scène */ n.vertexColors = genre === 'V'; eclairer(n, genre, null, { an: an0 }); if (n.userData.H) { gardees.add(n.userData.H.c); gardees.add(n.userData.H.n); } deja.set(cle, n); for (const t of [n.map, n.normalMap, n.roughnessMap]) if (t) t.anisotropy = an;
         if (/^(dalle|neon|ecran_led)/.test(base)) { n.userData.e = n.emissiveIntensity; (A[base] ??= []).push(n); } if (n.emissiveIntensity > 3) { n.emissiveIntensity = 3; if (n.userData.e) n.userData.e = 3; } if (n.transparent) n.depthWrite = false;
       }
       o.material = deja.get(cle);
     });
-    trier(gardees); this.surfaces = new Surfaces(gltf.scene, gltf.limites); this.regrouper(gltf.scene); this.scene.add(gltf.scene); this.map = gltf.scene;
+    trier(gardees); this.surfaces = new Surfaces(gltf.scene, gltf.limites); this.lointains = []; if (!this.semer(gltf.scene)) this.regrouper(gltf.scene); this.scene.add(gltf.scene); this.map = gltf.scene;
+  }
+  // port : les détails sont rangés par matière et par carré de 20 m, pour ne dessiner que ceux qu'on peut voir
+  semer(sc) {
+    let port = false; sc.traverse(o => { port ||= /^chaufferie_V/.test(o.name); }); if (!port) return false; const G = new Map(), C = 40, SEUIL = 6000, P = this.pieces = {}, bt = new THREE.Box3(); sc.updateMatrixWorld(true);
+    sc.traverse(o => { if (!o.isMesh || o.name === 'faisceau' || o === this.boule || !o.geometry.index) return; const nom = /^(halle|entrepot|cantine|chaufferie|capitainerie|cour)_/.exec(o.name)?.[1] || /^(halle|entrepot|cantine|chaufferie|capitainerie|cour)_/.exec(o.parent?.name || '')?.[1], fin = /_V/.test(o.name + (o.parent?.name || '')) && nom || '', a = o.geometry.attributes, k = o.material.uuid + fin + o.layers.mask + Object.keys(a).sort().map(n => n + a[n].itemSize + a[n].array.constructor.name + a[n].normalized).join(); (G.get(k) || G.set(k, { fin, L: [] }).get(k)).L.push(o); if (fin) (P[fin] ??= new THREE.Box3()).union(bt.setFromObject(o)); });
+    for (const { fin, L } of G.values()) {
+      const n = L.reduce((s, o) => s + o.geometry.index.count, 0) / 3; const g = L.length > 1 ? mergeGeometries(L.map(o => o.geometry.clone().applyMatrix4(o.matrixWorld)), false) : L[0].geometry.clone().applyMatrix4(L[0].matrixWorld); if (!g) continue;
+      const p = g.attributes.position, I = g.index.array, Q = new Map(); for (let i = 0; i < I.length; i += 3) { const x = (p.getX(I[i]) + p.getX(I[i + 1]) + p.getX(I[i + 2])) / 3, z = (p.getZ(I[i]) + p.getZ(I[i + 1]) + p.getZ(I[i + 2])) / 3, c = n < SEUIL || (fin && fin !== 'cour') ? 0 : Math.floor((x + 70) / C) * 100 + Math.floor((z + 50) / C); (Q.get(c) || Q.set(c, []).get(c)).push(I[i], I[i + 1], I[i + 2]); }
+      for (const l of Q.values()) { const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(l); const b = new THREE.Box3(), v = new THREE.Vector3(); for (const i of l) b.expandByPoint(v.fromBufferAttribute(p, i)); h.boundingBox = b; h.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(h, L[0].material); m.name = 'lot'; m.layers.mask = L[0].layers.mask; m.renderOrder = L[0].renderOrder; m.matrixAutoUpdate = false; sc.add(m); if (fin) { m.userData.piece = fin; this.lointains.push(m); } }
+      for (const o of L) { o.removeFromParent(); o.geometry.dispose(); }
+    }
+    return true;
+  }
+  // les petits détails s'effacent au-delà de la portée où ils se voient
+  trierLoin() {
+    const c = this.cam.position, P = this.pieces; let ici = null; for (const k in P) if (k !== 'cour' && c.y < P[k].max.y + .5 && c.x > P[k].min.x && c.x < P[k].max.x && c.z > P[k].min.z && c.z < P[k].max.z) ici = k;
+    for (const m of this.lointains) { const k = m.userData.piece, d = k === ici ? 0 : (k === 'cour' ? m.geometry.boundingBox : P[k]).distanceToPoint(c), max = k === 'cour' ? (ici ? 20 : 38) : ici ? 9 : 26; m.visible = d < max + (m.visible ? 1.5 : 0); }
   }
   // grandes maps : fusionne les petits objets de même matière, pour moins d'appels de dessin
   regrouper(sc) {
@@ -97,6 +114,7 @@ export class Rendu {
     for (const L of G.values()) { const n = L.reduce((s, o) => s + (o.geometry.index?.count || 0), 0) / 3; if (L.length < 2 || L.some(o => !o.geometry.index)) continue; const Q = new Map(); for (const o of L) { const k = n < 5000 ? 0 : quartier(o); (Q.get(k) || Q.set(k, []).get(k)).push(o); } const lots = [...Q.values()]; for (const l of lots) { if (l.length < 2) continue; const g = mergeGeometries(l.map(o => o.geometry.clone().applyMatrix4(o.matrixWorld)), false); if (!g) continue; const m = new THREE.Mesh(g, l[0].material); m.name = 'lot'; m.layers.mask = l[0].layers.mask; m.renderOrder = l[0].renderOrder; m.matrixAutoUpdate = false; g.computeBoundingSphere(); for (const o of l) { o.removeFromParent(); o.geometry.dispose(); } sc.add(m); } }
   }
   animer(t, pulse, temps) {
+    if (this.lointains?.length && !((this.nLoin = (this.nLoin || 0) + 1) % 5)) this.trierLoin();
     commun.uT.value = t; commun.uCour.value.w = this.cam.position.x < commun.uCour.value.x ? 1 : 0; if (this.boule) this.boule.rotation.y = t * .5; const A = this.anim, nu = this.estNuit ? .10 : 1, on = (n, v) => A[n]?.forEach(m => { m.emissiveIntensity = m.userData.e * v * nu; });
     ['dalle_1', 'dalle_2', 'dalle_3', 'dalle_4', 'dalle_5'].forEach((n, i) => on(n, (i > 2 ? .34 : .16) + ((temps + i) % 4 === 0 ? .75 : .2) * pulse)); on('ecran_led', .65 + .5 * pulse); on('neon_v', .7 + .5 * pulse);
     ['faisceau_t', 'faisceau_c', 'faisceau_v'].forEach((n, i) => A[n]?.forEach(m => { m.opacity = this.estNuit ? 0 : .018 + ((temps >> 1) % 3 === i ? .060 : .022) * (.45 + .55 * pulse); }));

@@ -14,6 +14,10 @@ const T = {
   cuir: { t: 'fabric_leather_02', m: .7, k: .8, s: .4, x: 1.2 }, carton: { t: 'plywood', m: .7, c: .05, k: .35, s: .7, x: .7 }, caoutchouc: { t: 'rubber_tiles', m: 1.1, k: .8, s: .8 },
   tole: { t: 'blue_metal_plate', m: 2.2, k: 1.2, s: 1.1, x: 1.3 }, peinture: { t: 'blue_metal_plate', m: 3.1, k: .35, s: .7, x: .5, r: .6 }, metal: { t: 'blue_metal_plate', m: 1.3, k: .7, s: .7, r: .8 }, grille: { t: 'blue_metal_plate', m: .8, k: .8, s: .6 }, bronze: { t: 'blue_metal_plate', m: .9, k: .8, s: .9 },
   alu: { t: 'concrete_floor_worn_001', m: .9, k: .22, s: .4, r: .5, x: .5 }, inox: { t: 'concrete_floor_worn_001', m: .7, k: .12, s: .35, r: .4, x: .4 }, laiton: { t: 'concrete_floor_worn_001', m: .6, k: .2, s: .6, r: .5, x: .6 }, cuivre: { t: 'concrete_floor_worn_001', m: .6, k: .2, s: .6, r: .5, x: .6 },
+  // Quai 13 : un sol par pièce, bacs acier, béton banché, peinture usée
+  sol_halle: { t: 'concrete_floor_painted', photo: 1, g: 1.5, k: .8, a: 1, s: .5, x: .45 }, sol_entrepot: { t: 'concrete_floor_worn_001', photo: 1, g: 1.45, k: .9, a: 1, s: .8 }, sol_gres: { t: 'large_grey_tiles', photo: 1, g: .8, k: .9, s: .9 }, sol_lino: { t: 'terrazzo_tiles', m: 1.6, c: .25, k: .6, s: .8, r: .8 }, sol_chauffe: { t: 'concrete_floor_worn_001', m: 2.4, c: .5, k: 1.2, a: 1, s: 1.2, x: 1.3 }, sol_bureau: { t: 'wood_floor_deck', c: .18, k: .9, s: 1, x: .9 }, sol_quai: { t: 'concrete_pavement', photo: 1, g: .72, c: .5, k: 1, a: 1, s: .9, f: .8 },
+  mur_beton: { t: 'concrete_wall_008', photo: 1, g: .85, c: .6, k: 1, s: 1 }, bac_: { t: 'box_profile_metal_sheet', c: .12, k: 1.3, s: 1.2, x: 1.2 }, poutre: { t: 'blue_metal_plate', m: 1.6, c: .15, k: .8, s: 1.1, x: 1.3 }, zinc: { t: 'concrete_floor_worn_001', m: .8, k: .3, s: .7, r: .7, x: .7 }, coque: { t: 'blue_metal_plate', m: 3.4, c: .25, k: 1, s: 1.2, x: 1.5 },
+  tache_e: { t: 'concrete_floor_worn_001', c: .1, k: .35, s: .2, r: .22, x: .7 }, ligne_: { t: 'concrete_floor_worn_001', m: 1.4, c: .1, k: .8, s: 1.3, x: 1.8 }, tache_r: { t: 'plastered_wall', m: .9, k: .5, s: 1, x: 1.5 }, soubass: { t: 'painted_plaster_wall', m: 1.6, c: .1, k: .9, s: 1.2, x: 1.4 }, faience_b: { t: 'large_grey_tiles', m: 1, c: .1, k: .8, s: .8, r: .4 }, carte_m: { t: 'plastered_wall', m: .5, k: .3, s: 1, x: 1.6 },
   marbre: { t: 'terrazzo_tiles', m: 1.2, k: .2, s: .2, r: .3, x: .5 }, plast: { t: 'plastered_wall', m: .35, k: .28, s: .6, r: .35, x: .25 }, blanc: { t: 'plastered_wall', m: .4, k: .2, s: .7, r: .3, x: .2 }, papier: { t: 'plastered_wall', m: .3, k: .3, s: .3, x: .3 }, porcelaine: { t: 'plastered_wall', m: .6, k: .05, s: .3, r: .2, x: .1 },
 };
 const COULEURS = /^(rouge|vert|bleu|jaune|orange)$/, CLES = Object.keys(T).sort((a, b) => b.length - a.length);
@@ -25,7 +29,7 @@ export function regle(nom) {
   const n = nom.replace(/^ph_/, ''), id = n.split('.')[0]; if (nom.startsWith('ph_') && F?.[id]) return { t: id, photo: 1, uv: 1, k: 1, s: .5, ...PH[id] };
   if (COULEURS.test(nom)) return T.plast; const k = CLES.find(c => nom.startsWith(c)); return k ? T[k] : null;
 }
-function photo(id, s, an) {
+export function photo(id, s, an) {
   const k = id + s; if (cache.has(k)) return cache.get(k); let ok; const p = new Promise(r => { ok = r; }); attente.push(p);
   const t = tx.load(`${D}${id}${s}.webp`, ok, undefined, ok); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.colorSpace = s === '_c' ? THREE.SRGBColorSpace : THREE.NoColorSpace; cache.set(k, t); return t;
 }
