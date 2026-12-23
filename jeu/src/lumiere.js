@@ -9,7 +9,7 @@ export const OMBRE = `uniform sampler2DShadow uSs, uSm; uniform mat4 uSsM, uSmM;
 float bruitP( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 float tamis( sampler2DShadow t, mat4 m, vec3 p, float r, float b, float h ) { vec4 q = m * vec4( p, 1.0 ); vec3 c = q.xyz * 0.5 + 0.5; if ( c.x < 0.002 || c.y < 0.002 || c.x > 0.998 || c.y > 0.998 || c.z > 1.0 ) return 1.0; float s = 0.0; for ( int i = 0; i < 8; i ++ ) { float a = float( i ) * 2.39996 + h, d = sqrt( ( float( i ) + 0.5 ) / 8.0 ) * r; s += textureLod( t, vec3( c.xy + vec2( cos( a ), sin( a ) ) * d, c.z - b ), 0.0 ); } return s / 8.0; }`;
 export function eclairer(m, genre, amb, opt = {}) {
-  const mat = !m.transparent && /moquette|tapis|tissu|velours|cuir|papier|rideau|carton|feutre|mousse|terre|caoutchouc|platre|carpet|fabric/i.test(m.name) ? 1 : 0, H = genre === 'D' ? null : habit(m, opt.an || 8), carte = genre !== 'D', feuille = /^feuille/.test(m.name) ? 1 : 0, eau = m.name === 'eau' ? 1 : 0;
+  const mat = !m.transparent && /moquette|tapis|tissu|velours|cuir|papier|rideau|carton|feutre|mousse|terre|caoutchouc|platre|carpet|fabric/i.test(m.name) ? 1 : 0, H = genre === 'D' ? null : habit(m, opt.an || 8), ecaille = !H || H.uv ? 0 : /^tole/.test(m.name) ? 2 : /^(bardage|acier)/.test(m.name) ? 1 : 0, unie = H && !H.garde && !H.uv ? 1 : 0, carte = genre !== 'D', feuille = /^feuille/.test(m.name) ? 1 : 0, eau = m.name === 'eau' ? 1 : 0;
   if (H) { m.userData.H = H; if (!H.garde) m.map = null; m.normalMap = m.roughnessMap = m.metalnessMap = m.aoMap = null; }
   const uv = H?.uv, dy = opt.soleil;
   m.onBeforeCompile = s => {
@@ -45,16 +45,24 @@ diffuseColor.rgb = ${H.garde ? 'mix( diffuseColor.rgb, vec3( dot( diffuseColor.r
 float sale = uPs.x, coule = texture2D( uPb, vec2( lM.x * 0.9, lM.y * 0.055 ) ).r; float pied = ( 1.0 - smoothstep( 0.0, 0.55 + b2.r * 0.5, vPm.y ) ) * mur * step( -0.2, vPm.y );
 diffuseColor.rgb *= mix( 1.0, 0.72 + 0.56 * b1.r, 0.55 * sale + 0.12 ) * mix( 1.0, 0.86 + 0.28 * b2.b, 0.6 * sale + 0.1 ); diffuseColor.rgb *= 1.0 - 0.42 * sale * mur * smoothstep( 0.55, 0.85, coule ) * smoothstep( 0.35, 0.6, b1.b );
 diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3( 0.030, 0.026, 0.020 ), pied * 0.65 * sale );
+// une vraie peinture n'est jamais d'une couleur pure : on borne la saturation, puis on la délave par endroits
+${unie ? `{ float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ), sa = ( hi - lo ) / max( hi, 0.001 ), lu = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( vec3( lu ), diffuseColor.rgb, min( 1.0, 0.70 / max( sa, 0.001 ) ) * mix( 0.80, 1.0, b1.b ) ); }` : ''}
+float nu = 0.0;
+${ecaille ? `{ vec4 b3 = texture2D( uPb, lM * 1.9 + 0.13 ), b4 = texture2D( uPb, lM * 6.3 + 0.71 ); float e = b3.r * 0.62 + b4.g * 0.38 + pied * 0.16 + ( b1.g - 0.5 ) * 0.34; nu = smoothstep( ${ecaille > 1 ? '0.86, 0.90' : '0.94, 0.98'}, e ); float bord = smoothstep( ${ecaille > 1 ? '0.76, 0.88' : '0.84, 0.96'}, e ) - nu; vec3 rouille = mix( vec3( 0.115, 0.042, 0.016 ), vec3( 0.055, 0.050, 0.046 ), smoothstep( 0.35, 0.65, b4.b ) ); diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.30 * bord ), rouille, nu * 0.92 ); }` : ''}
+// relief fin vu de près, creux assombris
+vec2 relief = phN.xy * 2.0 - 1.0; float pres = smoothstep( 4.5, 0.8, length( vViewPosition ) );
+if ( pres > 0.01 ) { vec2 dq = textureGrad( uPn, qP * 4.7 + 0.19, gX * 4.7, gY * 4.7 ).xy * 2.0 - 1.0; relief += dq * 0.42 * pres; float dl = dot( textureGrad( uPc, qP * 4.7 + 0.19, gX * 4.7, gY * 4.7 ).rgb, vec3( 0.3, 0.59, 0.11 ) ) * uPl; diffuseColor.rgb *= mix( 1.0, clamp( dl, 0.6, 1.4 ), 0.22 * pres * uPq.w ); }
+float creux = clamp( length( relief ) * uPq.z, 0.0, 1.0 ); diffuseColor.rgb *= 1.0 - 0.34 * creux * creux;
 float eauS = 0.0; ${H.flaque ? 'if ( Ng.y > 0.9 && uPluie > 0.0 ) { eauS = smoothstep( 0.60, 0.72, b1.a * 0.8 + b2.a * 0.2 - ( phL - 1.0 ) * 0.10 ) * uPs.z * uPluie; diffuseColor.rgb *= 1.0 - 0.52 * eauS; }' : ''}`).replace('uniform vec4 uPq, uPs;', 'uniform vec4 uPq, uPs; uniform float uPluie;')
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness; { float x = phN.b / max( uPs.w, 0.05 ); roughnessFactor = clamp( mix( roughness, ${/^ph_/.test(m.name) ? 'phN.b' : 'roughness * x'}, uPs.y ) + ( b2.g - 0.5 ) * 0.16 * sale + pied * 0.15, 0.06, 1.0 ); roughnessFactor = mix( roughnessFactor, 0.05, eauS ); }`)
-      .replace('#include <normal_fragment_maps>', `{ vec2 d = ( phN.xy * 2.0 - 1.0 ) * uPq.z * ( 1.0 - 0.95 * eauS ); vec3 w = inverseTransformDirection( normal, viewMatrix ); normal = normalize( ( viewMatrix * vec4( normalize( w + Tp * d.x + Bp * d.y ), 0.0 ) ).xyz ); }`);
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness; { float x = phN.b / max( uPs.w, 0.05 ); roughnessFactor = clamp( mix( roughness, ${/^ph_/.test(m.name) ? 'phN.b' : 'roughness * x'}, uPs.y ) + ( b2.g - 0.5 ) * 0.16 * sale + pied * 0.15, 0.06, 1.0 ); roughnessFactor = mix( roughnessFactor, 0.78, nu ); roughnessFactor = mix( roughnessFactor, 0.05, eauS ); }`)
+      .replace('#include <normal_fragment_maps>', `{ vec2 d = relief * uPq.z * ( 1.0 - 0.95 * eauS ); vec3 w = inverseTransformDirection( normal, viewMatrix ); normal = normalize( ( viewMatrix * vec4( normalize( w + Tp * d.x + Bp * d.y ), 0.0 ) ).xyz ); }`);
     // trame du tissu, vue de près seulement (peau et métal exclus par leur rugosité)
     if (genre === 'D' && /_(corps|bras)$/.test(m.name) && m.normalMap) { s.uniforms.uTis = { value: trame() }; f = f.replace('void main() {', 'uniform sampler2D uTis;\nvoid main() {').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float kt = smoothstep( 0.68, 0.80, roughnessFactor ) * smoothstep( 3.5, 0.6, length( vViewPosition ) ) * ( 1.0 - metalnessFactor ); if ( kt > 0.01 ) { vec2 dt = texture2D( uTis, vNormalMapUv * 34.0 ).xy * 2.0 - 1.0; normal = normalize( normal + tbn * vec3( dt * 0.55 * kt, 0.0 ) ); } }`); }
     if (eau) f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec2 p = vPm.xz; float t = uT; vec2 d = vec2( sin( p.x * 5.1 + t * 1.3 + sin( p.y * 3.7 + t ) ) + 0.6 * sin( p.y * 11.0 - t * 2.1 + p.x * 4.0 ), cos( p.y * 4.7 - t * 1.1 + sin( p.x * 4.3 - t ) ) + 0.6 * cos( p.x * 12.0 + t * 1.9 ) ) * 0.045; normal = normalize( normal + ( viewMatrix * vec4( d.x, 0.0, d.y, 0.0 ) ).xyz ); }`);
     f = f.replace('#include <lights_fragment_maps>', `
 vec3 Nm = inverseTransformDirection( normal, viewMatrix ), Nb = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
-${genre === 'L' ? `vec3 cuit = texture2D( uLM, vLm ).rgb; cuit *= cuit * ${PORTEE.toFixed(1)}; float jour = texture2D( uLS, vLm ).r;` : genre === 'V' ? `vec3 cuit = vColor.rgb * vColor.rgb * ${PORTEE.toFixed(1)}; float jour = vColor.a;` : `vec3 cuit = mix( uBas, uAmb, 0.5 + 0.5 * Nm.y ) * ( 1.0 + 0.55 * uVm ); float jour = uSv;
+${genre === 'L' ? `vec3 cuit = texture2D( uLM, vLm ).rgb; cuit *= cuit * ${PORTEE.toFixed(1)}; float jour = texture2D( uLS, vLm ).r;` : genre === 'V' ? `vec3 cuit = vColor.rgb * vColor.rgb * ${PORTEE.toFixed(1)}; float jour = vColor.a;` : `vec3 cuit = mix( uBas, uAmb, 0.5 + 0.5 * Nm.y ) * ( 1.0 + 0.95 * uVm ); float jour = uSv;
 for ( int i = 0; i < 3; i ++ ) { directLight.direction = normalize( ( viewMatrix * vec4( uLd[ i ], 0.0 ) ).xyz ); directLight.color = uLc[ i ] * PI; directLight.visible = true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }`}
 ${carte ? `{ vec3 Lc = normalize( vec3( 0.32, 0.78, 0.38 ) + Nb * 0.35 ); cuit *= clamp( 1.0 + 0.95 * ( dot( Nm, Lc ) - dot( Nb, Lc ) ), 0.35, 1.7 ); }` : ''}
 // soleil direct
@@ -65,7 +73,7 @@ ${genre === 'D' ? '' : `if ( uOmbF > 0.0 ) { vec4 qo = uOmbM * vec4( vPm, 1.0 );
 cuit += eclats( vPm, Nm );
 irradiance += cuit * PI;
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * clamp( dot( cuit${genre === 'D' ? ' + ( uLc[ 0 ] + uLc[ 1 ] ) * 0.35' : ''}, vec3( 0.4 ) ) * 2.2 + 0.12, 0.0, 1.3 );${genre === 'D' ? '\n  radiance = mix( vec3( dot( radiance, vec3( 0.3, 0.59, 0.11 ) ) ), radiance, 0.42 );' : ''}
+  radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * clamp( dot( cuit${genre === 'D' ? ' + ( uLc[ 0 ] + uLc[ 1 ] ) * 0.35' : ''}, vec3( 0.4 ) ) * 2.2 + 0.12, 0.0, 1.3 )${genre === 'D' ? ' * ( 1.0 + 0.45 * uVm )' : ''};${genre === 'D' ? '\n  radiance = mix( vec3( dot( radiance, vec3( 0.3, 0.59, 0.11 ) ) ), radiance, 0.42 );' : ''}
 #endif`);
     // armes et persos : éclats bornés et moins colorés, l'acier ne devient ni violet ni blanc
     if (genre === 'D') f = f.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 e = reflectedLight.directSpecular; float l = dot( e, vec3( 0.3, 0.59, 0.11 ) ); e = mix( vec3( l ), e, 0.5 ); reflectedLight.directSpecular = e / ( 1.0 + l * mix( 0.45, 0.9, uVm ) ); }');
@@ -76,7 +84,7 @@ irradiance += cuit * PI;
     if (!m.transparent) f = f.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${mat || genre === 'D' ? '0.0' : 'clamp( 1.22 - roughnessFactor * 1.55, 0.0, 1.0 )'};`);
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => ['on8', genre, /_(corps|bras)$/.test(m.name) ? 1 : 0, mat, feuille, eau, dy ? 1 : 0, H ? [H.uv, H.anti, H.flaque > 0, !!H.garde, /^ph_/.test(m.name)].join('') : ''].join('-'); m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => ['on11', ecaille, unie, genre, /_(corps|bras)$/.test(m.name) ? 1 : 0, mat, feuille, eau, dy ? 1 : 0, H ? [H.uv, H.anti, H.flaque > 0, !!H.garde, /^ph_/.test(m.name)].join('') : ''].join('-'); m.needsUpdate = true; return m;
 }
 let tis; const trame = () => tis ??= (() => { const t = new THREE.TextureLoader().load('./assets/matieres/fabric_pattern_07_n.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
 export const ambiance = vue => ({ uAmb: { value: new THREE.Color(.1, .1, .1) }, uBas: { value: new THREE.Color(.03, .03, .03) }, uSv: { value: 0 }, uVm: { value: vue ? 1 : 0 }, uLd: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)) }, uLc: { value: [0, 1, 2].map(() => new THREE.Color(0, 0, 0)) }, uBord: { value: new THREE.Color(0, 0, 0) }, uCoup: { value: 0 } });

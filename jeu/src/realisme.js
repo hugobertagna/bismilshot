@@ -21,7 +21,12 @@ void main() {
   vec2 e = uT; vec3 P = lieu( uv0 ), a = lieu( uv0 + vec2( e.x, 0 ) ) - P, b = P - lieu( uv0 - vec2( e.x, 0 ) ), c = lieu( uv0 + vec2( 0, e.y ) ) - P, d = P - lieu( uv0 - vec2( 0, e.y ) );
   vec3 N = normalize( cross( abs( a.z ) < abs( b.z ) ? a : b, abs( c.z ) < abs( d.z ) ? c : d ) ); float h = hasard( gl_FragCoord.xy ), s = 0.0, R = 0.62, k = min( R * uP[1][1] * 0.5 / -P.z, 0.22 );
   for ( int i = 0; i < 12; i++ ) { float t = ( float( i ) + h ) / 12.0, w = float( i ) * 2.39996 + h * 6.2832; vec3 v = lieuC( uv0 + vec2( cos( w ) * uP[0][0] / uP[1][1], sin( w ) ) * k * t ) - P; float r = dot( v, v ); s += max( dot( v, N ) - 0.012 + 0.0022 * P.z, 0.0 ) / ( r + 0.012 ) * smoothstep( R * R, 0.0, r ) * 0.33; }
-  float ao = pow( clamp( 1.0 - s * 0.36, 0.0, 1.0 ), 1.35 ); vec3 ref = vec3( 0 );
+  // deuxième échelle : les grands creux (sous les véhicules, au pied des murs, dans les angles)
+  float s2 = 0.0, R2 = 2.2, k2 = min( R2 * uP[1][1] * 0.5 / -P.z, 0.34 );
+  for ( int i = 0; i < 8; i++ ) { float t = ( float( i ) + h ) / 8.0, w = float( i ) * 2.39996 + h * 6.2832 + 1.3; vec3 v = lieuC( uv0 + vec2( cos( w ) * uP[0][0] / uP[1][1], sin( w ) ) * k2 * t ) - P; float r = dot( v, v ); s2 += max( dot( v, N ) - 0.05 + 0.004 * P.z, 0.0 ) / ( sqrt( r ) + 0.05 ) * smoothstep( R2 * R2, 0.0, r ); }
+  float ao = pow( clamp( 1.0 - s * 0.36, 0.0, 1.0 ), 1.35 ) * clamp( 1.0 - s2 / 8.0 * 0.95, 0.35, 1.0 );
+  // petites ombres du soleil que la carte d'ombre ne peut pas voir
+  if ( uSl.r > 0.0 && P.z > -28.0 ) { vec3 S = normalize( ( vec4( uSd, 0.0 ) * uCam ).xyz ); if ( dot( N, S ) > 0.08 ) { float o = 0.0, pas = 0.030 - P.z * 0.0022; for ( int i = 1; i <= 8; i++ ) { vec3 r = P + N * 0.012 + S * pas * ( float( i ) - 0.6 + h ); vec4 p = uP * vec4( r, 1.0 ); vec2 q = p.xy / p.w * 0.5 + 0.5; if ( q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 ) break; float dz = lieuC( q ).z - r.z; if ( dz > 0.010 - P.z * 0.0012 && dz < 0.30 ) { o = 1.0 - float( i ) / 12.0; break; } } ao *= 1.0 - 0.46 * o * smoothstep( -28.0, -18.0, P.z ); } } vec3 ref = vec3( 0 );
 #ifdef REFLETS
   float sol = smoothstep( 0.93, 0.985, dot( N, uHaut ) ) * smoothstep( 0.3, 0.9, texture2D( tCol, vUv ).a );
   if ( sol > 0.01 ) {
@@ -39,7 +44,9 @@ void main() {
 void main() {
   vec4 c = texture2D( tCol, vUv ), s = vec4( 0 ); float z = lieu( vUv ).z, w = 0.0;
   for ( int i = -1; i <= 2; i++ ) for ( int j = -1; j <= 2; j++ ) { vec2 q = vUv + ( vec2( float( i ), float( j ) ) - 0.5 ) * uT; float k = exp( -abs( lieu( q ).z - z ) * 9.0 / ( 1.0 - z * 0.12 ) ) + 0.0001; s += texture2D( tEff, q ) * k; w += k; } s /= w;
-  float l = dot( c.rgb, vec3( 0.33 ) ); c.rgb = c.rgb * mix( s.a, 1.0, smoothstep( 0.7, 2.2, l ) ) + s.rgb; gl_FragColor = c;
+  float l = dot( c.rgb, vec3( 0.33 ) ); // la lumière qui rebondit dans un creux garde la couleur de la surface
+  vec3 al = clamp( c.rgb / max( max( c.r, max( c.g, c.b ) ), 0.02 ) * 0.55, 0.0, 0.8 ), a2 = max( vec3( s.a ), ( ( s.a * ( 2.0404 * al - 0.3324 ) + ( -4.7951 * al + 0.6417 ) ) * s.a + ( 2.7552 * al + 0.6903 ) ) * s.a );
+  c.rgb = c.rgb * mix( a2, vec3( 1.0 ), smoothstep( 1.6, 4.0, l ) ) + s.rgb; gl_FragColor = c;
 }`, { tCol: u.tCol, tDepth: u.tDepth, uP: u.uP, uPi: u.uPi, tEff: { value: this.demi.texture }, uT: { value: new THREE.Vector2() } });
   }
   setSize(w, h) { const x = Math.ceil(w / 2), y = Math.ceil(h / 2); this.demi.setSize(x, y); this.u.uT.value.set(1 / w, 1 / h); this.pose.uniforms.uT.value.set(1 / x, 1 / y); }
@@ -63,12 +70,12 @@ export class Camera extends Pass {
   constructor() {
     super(); this.q = new FullScreenQuad(passe(`varying vec2 vUv; uniform sampler2D tCol; uniform sampler2D tSang; uniform vec2 uT, uDir; uniform float uH, uG, uChoc, uMal, uSang, uAsp, uCtr;
 void main() {
-  vec2 d = vUv - 0.5; float r = dot( d, d ); vec2 k = d * r * ( 0.0042 + 0.030 * uChoc + 0.010 * uMal ); vec3 c = vec3( texture2D( tCol, vUv + k ).r, texture2D( tCol, vUv ).g, texture2D( tCol, vUv - k ).b );
+  vec2 d = vUv - 0.5; float r = dot( d, d ); vec2 k = d * r * ( 0.0020 + 0.030 * uChoc + 0.010 * uMal ); vec3 c = vec3( texture2D( tCol, vUv + k ).r, texture2D( tCol, vUv ).g, texture2D( tCol, vUv - k ).b );
   vec3 f = ( texture2D( tCol, vUv + vec2( uT.x, 0 ) ).rgb + texture2D( tCol, vUv - vec2( uT.x, 0 ) ).rgb + texture2D( tCol, vUv + vec2( 0, uT.y ) ).rgb + texture2D( tCol, vUv - vec2( 0, uT.y ) ).rgb ) * 0.25; c = max( c + clamp( c - f, -0.08, 0.08 ) * 0.38, 0.0 );
-  c = clamp( c, 0.0, 1.0 ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), uCtr ); c = mix( vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ), c, 1.0 + 0.30 * uCtr );
+  c = clamp( c, 0.0, 1.0 ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), uCtr ); c = mix( vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ), c, 1.0 + 0.04 * uCtr );
   // choc : l'image se dédouble du côté du coup. vie basse : flou des bords, couleurs qui s'éteignent
   if ( uChoc + uMal > 0.01 ) { vec3 q = vec3( 0.0 ); vec2 e = d * ( 0.05 * uMal * smoothstep( 0.05, 0.4, r ) + 0.035 * uChoc ) + uDir * uChoc * 0.012; for ( int i = 1; i < 6; i++ ) q += texture2D( tCol, vUv - e * float( i ) * 0.2 ).rgb; c = mix( c, q * 0.2, clamp( uChoc * 0.8 + uMal * smoothstep( 0.03, 0.3, r ), 0.0, 0.85 ) ); }
-  c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.34 ); c = mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, 1.10 ); c = mix( c, vec3( dot( c, vec3( 0.3, 0.6, 0.1 ) ) ) * vec3( 1.06, 0.94, 0.92 ), 0.62 * uMal ); c *= 1.0 - r * ( 0.62 + 0.9 * uMal );
+  c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.46 ); c = mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, 0.96 ); { float t = dot( c, vec3( 0.3, 0.59, 0.11 ) ); c *= mix( vec3( 0.965, 1.0, 1.035 ), vec3( 1.022, 1.0, 0.968 ), smoothstep( 0.08, 0.72, t ) ); } c = mix( c, vec3( dot( c, vec3( 0.3, 0.6, 0.1 ) ) ) * vec3( 1.06, 0.94, 0.92 ), 0.62 * uMal ); c *= 1.0 - r * ( 0.62 + 0.9 * uMal );
   // sang qui gagne depuis les bords, avec son épaisseur et ses reflets
   if ( uSang > 0.004 ) { vec2 s = vUv; vec4 g = texture2D( tSang, s ); float a = smoothstep( 1.0 - uSang, 1.0 - uSang + 0.10, g.r ), ep = clamp( ( g.r - 1.0 + uSang ) * 3.0, 0.0, 1.0 ); vec2 gr = vec2( texture2D( tSang, s + vec2( 0.0016, 0.0 ) ).g - g.g, texture2D( tSang, s + vec2( 0.0, 0.0016 * uAsp ) ).g - g.g ) * 7.0; float br = pow( clamp( dot( normalize( vec3( -gr, 0.55 ) ), normalize( vec3( -0.35, 0.65, 0.62 ) ) ), 0.0, 1.0 ), 26.0 ); vec3 co = mix( vec3( 0.40, 0.020, 0.012 ), vec3( 0.13, 0.004, 0.004 ), ep ) * ( 0.7 + 0.5 * dot( c, vec3( 0.33 ) ) ) + br * 0.32 * ep; c = mix( c, co, a * mix( 0.55, 0.93, ep ) ); c = mix( c, c * vec3( 1.0, 0.34, 0.28 ), smoothstep( 0.10, 0.55, r ) * uSang * 0.75 ); }
   float n = fract( sin( dot( gl_FragCoord.xy + uH, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5; c += n * uG * ( 1.0 - 0.7 * dot( c, vec3( 0.33 ) ) ); gl_FragColor = vec4( c, 1.0 );

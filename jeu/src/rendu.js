@@ -38,13 +38,13 @@ export class Sondes {
 Sondes.CIEL = [[0, 1, 0], [.8, .6, 0], [-.8, .6, 0], [0, .6, .8], [0, .6, -.8]];
 export class Rendu {
   constructor(canvas) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.7; this.sil = new Silhouettes(commun); this.soleil = new Soleil(); this.soleil.preparer(this.r); this.expo = 1; this.lumi = 1; r.info.autoReset = false;
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.debug.checkShaderErrors = new URLSearchParams(location.search).has('test'); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.7; this.sil = new Silhouettes(commun); this.soleil = new Soleil(); this.soleil.preparer(this.r); this.expo = 1; this.lumi = 1; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x020304); this.scene.fog = new THREE.FogExp2(0x070e12, .008);
     this.cam = new THREE.PerspectiveCamera(78, 1, .05, 640); this.cam.rotation.order = 'YXZ';
     this.vue = new THREE.Scene(); this.camVue = new THREE.PerspectiveCamera(56, 1, .008, 6);
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) }); this.comp = new EffectComposer(r, rt); this.comp.addPass(new RenderPass(this.scene, this.cam));
     this.comp.addPass(this.contact = new Contact(this.cam)); const b = this.passeVue = new RenderPass(this.vue, this.camVue); b.clear = false; b.clearDepth = true; this.comp.addPass(b);
-    this.halo = new UnrealBloomPass(new THREE.Vector2(256, 256), .26, .5, 1.1); this.comp.addPass(this.halo); this.comp.addPass(new OutputPass()); this.comp.addPass(this.fini = new Camera());
+    this.halo = new UnrealBloomPass(new THREE.Vector2(256, 256), .17, .42, 1.1); this.comp.addPass(this.halo); this.comp.addPass(new OutputPass()); this.comp.addPass(this.fini = new Camera());
     this.eclair = new THREE.PointLight(0xffc070, 0, 11, 1.6); this.scene.add(this.eclair); this.eclairVue = new THREE.PointLight(0xffb060, 0, 2, 1.5); this.vue.add(this.eclairVue);
     this.echelle = 1; this.anim = {}; this.effets(); this.part = new Particules(this.scene); addEventListener('resize', () => this.taille()); this.taille();
   }
@@ -76,7 +76,7 @@ export class Rendu {
       }
       o.material = deja.get(cle);
     });
-    trier(gardees); this.surfaces = new Surfaces(gltf.scene); this.regrouper(gltf.scene); this.scene.add(gltf.scene); this.map = gltf.scene;
+    trier(gardees); this.surfaces = new Surfaces(gltf.scene, gltf.limites); this.regrouper(gltf.scene); this.scene.add(gltf.scene); this.map = gltf.scene;
   }
   // grandes maps : fusionne les petits objets de même matière, pour moins d'appels de dessin
   regrouper(sc) {

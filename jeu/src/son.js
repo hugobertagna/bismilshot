@@ -144,17 +144,16 @@ export class Son {
   mourir(p = null) { if (this.muet || !this.a('agonie')) return; this.jouer('agonie', { p, bus: p ? 'autres' : 'corps', g: p ? .62 : .66, r: hasard(.94, 1.06), ref: 3, rev: .16, prio: 5 }); if (!p) { this.jouer('gilet', { bus: 'corps', g: 1, r: .8, rev: .1, prio: 8 }); this.sonne(1); } }
   corpsTombe(p = null, sol = 'beton') { if (this.a('corps')) this.jouer('corps', { p, bus: 'pas', g: (p ? .85 : .5) * (sol === 'moquette' || sol === 'herbe' ? .7 : 1), r: hasard(.92, 1.06), dt: .32, ref: 2.8, rev: .16, prio: 2 }); }
   // ouïe et corps selon la vie : à appeler à chaque image
-  // o : effort (0 à 1), lunette (œil dans la lunette), apnee (souffle retenu)
+  // o : vise (secondes de visée), blesse (secondes depuis le dernier coup reçu), apnee (souffle retenu)
   etat(vie = 1, vivant = true, o = {}) {
     if (this.muet || !this.B) return; const t = this.t; if (t - (this.tEtat ?? -9) < .07) return; this.tEtat = t; const k = vivant ? borne((.46 - vie) / .40, 0, 1) : 0; if (!vivant && this.vivait) this.choc = Math.max(this.choc || 0, .9); if (vivant && this.vivait === false) this.choc = 0; this.vivait = vivant;
     const s = (this.choc || 0) * Math.exp(-(t - (this.tChoc ?? t)) / .75); if (s < .02) this.choc = 0; const f = 20000 * Math.pow(.085, k) * Math.pow(.05, s); if (Math.abs(f - (this.fOuie ?? 20000)) > 60) { this.fOuie = f; this.ouie.frequency.setTargetAtTime(f, t, s > .3 ? .02 : .16); }
-    if (!this.F || !vivant) { this.tCoeur = this.tSouffle = 0; this.retenu = false; return; } const lun = !!o.lunette, ap = !!o.apnee, eff = borne(o.effort || 0, 0, 1);
+    if (!this.F || !vivant) { this.tCoeur = this.tSouffle = 0; this.retenu = false; return; } const ap = !!o.apnee;
     // cœur : vie basse, ou souffle retenu à la lunette
     const c = Math.max(k, ap ? .16 + .34 * (o.manque || 0) : 0); if (c >= .03) { if (t >= (this.tCoeur || 0)) { this.jouer('coeur', { bus: 'corps', g: .09 + .30 * c, r: ap && k < .1 ? .92 : 1 + .12 * k, rev: 0, prio: 7 }); this.tCoeur = t + 60 / (ap && k < .1 ? 58 + 30 * (o.manque || 0) : 92 + 52 * k); } } else this.tCoeur = 0;
-    if (ap !== !!this.retenu) { this.retenu = ap; this.jouer(ap ? 'inspire' : 'expire', { bus: 'corps', g: ap ? .13 : .15 + .10 * (o.manque || 0), r: ap ? 1.12 : .90, rev: .03, prio: 6 }); this.inspire = false; this.tSouffle = t + (ap ? .5 : 1.1); } if (ap) return;
-    // souffle : blessé (court et fort), à bout de souffle, ou lent et lourd contre la crosse
-    const mal = k > .16 ? k : 0, m = Math.max(mal, eff > .30 ? eff * .72 : 0), calme = !m && !lun; if (calme) { if (!(this.tSoupir > t - 40)) this.tSoupir = t + hasard(9, 22); if (t < this.tSoupir) { this.inspire = false; return; } }
-    if (t >= (this.tSouffle || 0)) { this.inspire = !this.inspire; const i = this.inspire, g = calme ? (i ? .030 : .042) : m ? (i ? .055 : .075) + .16 * m : i ? .085 : .105, r = calme ? .92 : m ? .98 + .20 * m : hasard(.84, .89), x = this.jouer(i ? 'inspire' : 'expire', { bus: 'corps', g: g * hasard(.86, 1.12), r: r * hasard(.97, 1.03), rev: .03, prio: 6 }); this.tSouffle = t + (x ? x.d * .88 : .6) + (i ? (m ? .02 : .18) : m ? .26 * (1 - m) : .75); if (calme && !i) this.tSoupir = t + hasard(12, 30); }
+    // souffle : seulement après une longue visée, ou juste après avoir été touché
+    const touche = (o.blesse ?? 99) < 5, long = (o.vise || 0) > 5; if (ap || !(touche || long)) { this.inspire = false; this.tSouffle = 0; return; }
+    if (t >= (this.tSouffle || 0)) { this.inspire = !this.inspire; const i = this.inspire, m = touche ? .45 + .55 * k : 0, g = m ? (i ? .055 : .075) + .16 * m : i ? .085 : .105, r = m ? .98 + .20 * m : hasard(.84, .89), x = this.jouer(i ? 'inspire' : 'expire', { bus: 'corps', g: g * hasard(.86, 1.12), r: r * hasard(.97, 1.03), rev: .03, prio: 6 }); this.tSouffle = t + (x ? x.d * .88 : .6) + (i ? (m ? .02 : .18) : m ? .26 * (1 - m) : .75); }
   }
   // l'endroit où se trouve le joueur. taille : distance libre moyenne autour de lui, en mètres
   lieuEcoute({ dedans = false, taille = 10 } = {}) {
@@ -178,7 +177,7 @@ export class Son {
   }
   lame(p) { if (this.muet) return; const t = this.c.currentTime, s = this.lieu(p, 2.5); this.souffle('bandpass', 1700, 1.4, t + .05, .05, .11, p ? .5 : .28, s); this.souffle('highpass', 4200, 1, t + .08, .02, .07, p ? .2 : .1, s); }
   entaille(p) { if (this.a('chair')) this.jouer('chair', { p, g: p ? .8 : .55, r: 1.1, ref: 2.5, rev: .08, prio: 3 }); if (this.muet) return; const t = this.c.currentTime, s = this.lieu(p, 2.5), v = p ? .8 : .5; this.souffle('lowpass', 900, .8, t, .001, .09, v, s); this.souffle('bandpass', 3100, 2, t, .001, .05, v * .6, s); this.osc('sine', 150, t, .001, .10, v * .8, s, 55); }
-  grimpe() { if (this.a('elan')) { this.jouer('elan', { bus: 'pas', g: .10, rev: .06 }); this.jouer('pose', { bus: 'pas', g: .09, dt: .12, rev: .06 }); this.jouer('expire', { bus: 'corps', g: .05, r: 1.35, dt: .10, rev: 0 }); return; } if (this.muet) return; const t = this.c.currentTime; this.souffle('lowpass', 700, .7, t, .02, .12, .22, this.g); this.souffle('bandpass', 1300, .9, t + .13, .01, .10, .14, this.g); }
+  grimpe() { if (this.a('elan')) { this.jouer('elan', { bus: 'pas', g: .10, rev: .06 }); this.jouer('pose', { bus: 'pas', g: .09, dt: .12, rev: .06 }); return; } if (this.muet) return; const t = this.c.currentTime; this.souffle('lowpass', 700, .7, t, .02, .12, .22, this.g); this.souffle('bandpass', 1300, .9, t + .13, .01, .10, .14, this.g); }
   blesseSynthese() { if (this.muet) return; const t = this.c.currentTime; this.souffle('lowpass', 700, 1, t, .001, .10, .5, this.g); this.osc('sine', 120, t, .001, .12, .4, this.g, 60); }
   // balle qui passe tout près : claquement supersonique, puis sillage
   // vitre : claquement, nappe de verre, puis morceaux au sol
